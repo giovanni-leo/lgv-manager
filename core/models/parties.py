@@ -87,6 +87,16 @@ class Company(models.Model):
                                   default=BoardRole.NONE, db_default=BoardRole.NONE)
     reporting_frequency = models.TextField(_("reporting frequency"), choices=ReportingFrequency.choices,
                                            null=True, blank=True)
+    class CapTableDetail(models.TextChoices):
+        SIMPLE = "simple", _("Simple: our position and the rounds")
+        FULL = "full", _("Full: totals per share class")
+
+    cap_table_detail = models.TextField(
+        _("cap table detail"), choices=CapTableDetail.choices, default=CapTableDetail.SIMPLE,
+        db_default=CapTableDetail.SIMPLE,
+        help_text=_("Full: the shares outstanding of every class are recorded (checks, exit scenarios). "
+                    "Simple: only our shares and the rounds; the fully diluted shares are worked out from the "
+                    "latest round."))
     data_room_url = models.TextField(_("data room / reporting link"), null=True, blank=True,
                                      help_text=_("Where the company shares reports, minutes and the cap table."))
     created_at = created_at_field()
@@ -104,6 +114,8 @@ class Company(models.Model):
             ),
             models.CheckConstraint(condition=Q(board_role__in=["none", "observer", "member"]),
                                    name="companies_board_role_check"),
+            models.CheckConstraint(condition=Q(cap_table_detail__in=["simple", "full"]),
+                                   name="companies_cap_table_detail_check"),
             models.CheckConstraint(
                 condition=Q(reporting_frequency__isnull=True)
                 | Q(reporting_frequency__in=["monthly", "quarterly", "semiannual", "annual"]),
@@ -113,6 +125,13 @@ class Company(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_simple(self):
+        """True for a company tracked by our position and its rounds only: no totals per class are recorded.
+        A company that already has share events is always handled in full detail."""
+        return (self.cap_table_detail == self.CapTableDetail.SIMPLE and self.pk is not None
+                and not self.share_events.exists())
 
 
 class CoInvestor(models.Model):

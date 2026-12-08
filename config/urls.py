@@ -37,6 +37,8 @@ urlpatterns = [
     path("documents/", views_documents.documents, name="documents"),
     path("companies/<int:pk>/", views_app.company_detail, name="company_detail"),
     path("companies/<int:pk>/merge/", views_merge.company_merge, name="company_merge"),
+    path("companies/<int:company_pk>/cap-table-detail/", views_rounds.set_cap_table_detail,
+         name="company_cap_table_detail"),
     path("companies/<int:company_pk>/rounds/new/", views_rounds.record_round_view, name="record_round"),
     path("s/<str:kind>/<int:pk>/<str:name>/", views_app.section, name="section"),
     path("companies/<int:company_pk>/cap-table/read/", views_ai.cap_table_read, name="cap_table_read"),

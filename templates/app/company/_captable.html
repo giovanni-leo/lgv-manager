@@ -3,7 +3,16 @@
     {% if perms.core.add_investment and perms.core.change_company %}<a class="btn small primary" href="{% url 'record_round' company.pk %}">{% translate "Record a financing round" %}</a>{% endif %}
     {% if ai_enabled and perms.core.add_investment and perms.core.change_company %}<a class="btn small" href="{% url 'cap_table_read' company.pk %}">📄 {% translate "Read from documents" %}</a>{% endif %}
     {% if perms.core.change_company %}<a class="btn small subtle" href="{% admin_change 'company' company.pk %}">{% translate "Edit classes and events" %}</a>{% endif %}</header>
-  {% if s.classes %}
+  {% if s.simple %}
+  <p class="muted small">{% translate "Followed in simple detail: our position and the rounds. The stake is an estimate from the latest round; the complete cap table, if we have it, is kept as a document." %}</p>
+  {% if s.ownership.my_as_converted %}
+  <p><strong>{{ s.ownership.my_as_converted|num }}</strong> {% translate "shares (as common)" %}
+    {% if s.ownership.pct_fully_diluted %}· <strong>≈ {{ s.ownership.pct_fully_diluted|pct }}</strong> {% translate "fully diluted" %}{% endif %}</p>
+  {% if s.fd %}<p class="muted small">{% blocktranslate with n=s.fd.shares|num d=s.fd.on|date:"Y-m-d" src=s.fd.source %}Fully diluted shares {{ n }} ({{ src }}, round of {{ d }}). A later round we did not join lowers the stake automatically once recorded.{% endblocktranslate %}</p>
+  {% else %}<p class="notice">{% translate "No round gives the fully diluted shares yet: record a round with price per share and post-money to see the stake." %}</p>{% endif %}
+  {% else %}<p class="muted">{% translate "No position yet. Record a round we joined, or one we did not, to keep the history." %}</p>{% endif %}
+  {% if perms.core.change_company %}<form method="post" action="{% url 'company_cap_table_detail' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="detail" value="full"><button class="btn small subtle" type="submit">{% translate "Switch to full detail (totals per class)" %}</button></form>{% endif %}
+  {% elif s.classes %}
   <div class="table-scroll"><table class="list">
     <thead><tr><th>{% translate "Class" %}</th><th class="num">{% translate "Outstanding" %}</th><th class="num">{% translate "Ours" %}</th><th class="num">{% translate "% of class" %}</th><th class="num">{% translate "Conversion" %}</th></tr></thead>
     <tbody>{% for c in s.classes %}
@@ -18,5 +27,6 @@
     {% if c.inconsistent %}{% translate "our shares exceed the shares outstanding" %}. {% endif %}
     {% if c.missing_issuance %}{% translate "issuance events are missing" %}. {% endif %}
     {% if c.negative_position %}{% translate "more shares sold than held" %}.{% endif %}</p>{% endfor %}
+  {% if perms.core.change_company and company.cap_table_detail == "full" %}<form method="post" action="{% url 'company_cap_table_detail' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="detail" value="simple"><button class="btn small subtle" type="submit">{% translate "Switch to simple detail" %}</button></form>{% endif %}
   {% else %}<p class="muted">{% translate "No cap table yet. Use “Record a financing round”: the first time it also asks for the shares outstanding before the round." %}</p>{% endif %}
 </section>

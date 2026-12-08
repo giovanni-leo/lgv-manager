@@ -61,6 +61,7 @@ def apply_snapshot(company, snap, closing_default=None, source_document=None):
     from core.ai.apply import SuggestionError, get_or_create_investor, parse_date
 
     result = SnapshotResult()
+    simple = company.is_simple   # only our position, the class terms and the round are stored
     closing = parse_date(snap.get("closing_date")) if snap.get("closing_date") else (closing_default
                                                                                        or timezone.localdate())
     currency = (snap.get("currency") or "USD").upper()
@@ -92,6 +93,8 @@ def apply_snapshot(company, snap, closing_default=None, source_document=None):
     # --- Shares outstanding: record only the difference ---------------------------------------------
     current = {row.share_class.lower(): int(row.shares_outstanding) for row in ownership_by_class(company.pk, closing)}
     for key, (cls, c) in by_name.items():
+        if simple:
+            break
         delta = int(c["shares_outstanding"]) - current.get(key, 0)
         if delta < 0:
             raise SuggestionError(
@@ -106,7 +109,7 @@ def apply_snapshot(company, snap, closing_default=None, source_document=None):
             result.lines.append(f"{cls.name}: {delta:,} shares added")
 
     # --- Option pool and warrants ---------------------------------------------------------------
-    if snap.get("option_pool_total") or snap.get("warrants"):
+    if not simple and (snap.get("option_pool_total") or snap.get("warrants")):
         pool, _created = OptionPool.objects.get_or_create(company=company, as_of=closing,
                                                           defaults={"authorized": snap.get("option_pool_total") or 0})
         pool.authorized = snap.get("option_pool_total") or pool.authorized
@@ -117,9 +120,12 @@ def apply_snapshot(company, snap, closing_default=None, source_document=None):
         pool.save()
         result.lines.append(f"Option pool {pool.authorized:,}, warrants {pool.warrants:,}")
 
-    totals = ownership_company(company.pk, closing)
-    fully_diluted = totals.fully_diluted_total if totals else None
-    if snap.get("fully_diluted_total") and fully_diluted is not None and int(fully_diluted) != snap["fully_diluted_total"]:
+    if simple:
+        fully_diluted = snap.get("fully_diluted_total") or None
+    else:
+        totals = ownership_company(company.pk, closing)
+        fully_diluted = totals.fully_diluted_total if totals else None
+    if not simple and snap.get("fully_diluted_total") and fully_diluted is not None and int(fully_diluted) != snap["fully_diluted_total"]:
         raise SuggestionError(
             f"After applying, the fully diluted total is {int(fully_diluted):,} but the documents state "
             f"{snap['fully_diluted_total']:,}. Check the existing share events and option pool in Data, "
@@ -130,7 +136,7 @@ def apply_snapshot(company, snap, closing_default=None, source_document=None):
     price = _price(snap.get("round_price_per_share")) or (round_cls.original_issue_price if round_cls else None)
     round_name = (snap.get("round_name") or "").strip()
     amount = _money(snap.get("round_amount_raised"))
-    if amount is None and price and round_cls:
+    if amount is None and price and round_cls and not simple:
         shares = int(by_name[round_cls.name.lower()][1]["shares_outstanding"])
         amount = _money(price * shares)
     post = _money(snap.get("post_money"))
@@ -169,7 +175,11 @@ def apply_snapshot(company, snap, closing_default=None, source_document=None):
         valuation.share_class = round_cls if price and round_cls else valuation.share_class
         valuation.post_money = post if post is not None else valuation.post_money
         valuation.notes = valuation.notes or round_name or None
+        if simple and fully_diluted:
+            valuation.fully_diluted_shares = int(fully_diluted)
         valuation.save()
+        if simple and fully_diluted:
+            result.lines.append(f"Fully diluted shares {int(fully_diluted):,} (stated in the documents)")
         if post is not None:
             result.lines.append(f"Post-money {currency} {post:,.0f}")
 

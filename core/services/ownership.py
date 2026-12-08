@@ -89,4 +89,9 @@ def class_outstanding_before(share_class_id, on_date):
 
 def consistency_warnings(company_id=None, as_of=None):
     """Classes where my shares exceed the class total, lack issuance events or are negative."""
-    return [row for row in ownership_by_class(company_id, as_of) if row.has_warning]
+    from core.models import Company
+
+    simple = set(Company.objects.filter(cap_table_detail="simple").exclude(share_events__isnull=False)
+                 .values_list("pk", flat=True))
+    return [row for row in ownership_by_class(company_id, as_of)
+            if row.has_warning and row.company_id not in simple]

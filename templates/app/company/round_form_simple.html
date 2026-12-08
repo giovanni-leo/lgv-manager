@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Record a financing round" %} – {{ company.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'company_detail' company.pk %}">{{ company.name }}</a>{% if deal %} › <a href="{% url 'deal_detail' deal.pk %}">{{ deal.round_name|default:_("deal") }}</a>{% endif %}</p>
+<h1>{% translate "Record a financing round" %}</h1>
+<p class="muted">{% translate "This company is followed in simple detail: enter the headline figures of the round and, if we took part, our position. Rounds we did not join are worth recording too: they explain how our stake was diluted. The fully diluted shares are worked out from the post-money and the price per share unless you enter them." %}</p>
+
+<form method="post" class="round-form">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="notice">{{ form.non_field_errors }}</div>{% endif %}
+
+  <section class="card">
+    <h2>1. {% translate "The round" %}</h2>
+    <div class="form-grid">
+      {% for f in form %}{% if f.name in "round_name round_date currency price_per_share amount_raised pre_money post_money fully_diluted lead_investors other_investors" %}
+      <label class="field{% if f.errors %} has-error{% endif %}"><span>{{ f.label }}</span>{{ f }}{{ f.errors }}</label>
+      {% endif %}{% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. {% translate "Our participation" %} <span class="muted small">({% translate "leave empty if we did not invest" %})</span></h2>
+    <div class="form-grid">
+      {% for f in form %}{% if f.name in "share_class new_class_name our_shares our_amount" or f.name == "entity" and not single_entity %}
+      <label class="field{% if f.errors %} has-error{% endif %}"><span>{{ f.label }}</span>{{ f }}{{ f.errors }}</label>
+      {% endif %}{% endfor %}
+      {% if single_entity %}<input type="hidden" name="entity" value="{{ form.entity.value|default:'' }}">{% endif %}
+    </div>
+    <p class="calc muted" id="ours-hint"></p>
+    <label class="field span-all"><span>{{ form.notes.label }}</span>{{ form.notes }}</label>
+  </section>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">{% translate "Record the round" %}</button>
+    <a class="btn" href="{% if deal %}{% url 'deal_detail' deal.pk %}{% else %}{% url 'company_detail' company.pk %}{% endif %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+
+<script>
+(function () {
+  const val = (id) => parseFloat((document.getElementById(id) || {}).value || "") || 0;
+  const fmt = (n) => n.toLocaleString("de-CH", {maximumFractionDigits: 0});
+  function update() {
+    const price = val("price"), ours = val("our_shares"), amount = val("our_amount");
+    let text = "";
+    if (price && ours && !amount) text = `We invest ${fmt(price * ours)}`;
+    else if (price && amount && !ours) text = `We get ${fmt(Math.round(amount / price))} shares`;
+    document.getElementById("ours-hint").textContent = text;
+  }
+  document.querySelector(".round-form").addEventListener("input", update);
+  update();
+})();
+</script>
+{% endblock %}

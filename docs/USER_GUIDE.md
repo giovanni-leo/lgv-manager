@@ -138,6 +138,15 @@ For companies with several past rounds, record them in date order: the first wit
 
 An investment made through an **SPV or fund** (we hold an interest in the vehicle, not shares of the company) is entered in **Data › Investments** with instrument *Interest in an SPV / fund*: date, amount and currency, no shares and no share class. It does not appear in the company's cap table.
 
+### Simple or full detail
+
+Each company has a **cap table detail**, shown in its *Cap table today* card:
+
+- **Simple** (the default for new companies): the app keeps only *our* position and the financing rounds, including rounds we did not join, because they explain how our stake was diluted. The fully diluted shares are not typed in: the app takes the figure stated by the company for the latest round, or works it out as post-money ÷ price per share. The stake is therefore shown as an estimate (≈). Keep the complete cap table of the company as a document in its folder. The form *Record a financing round* is shorter: price, valuation, our shares and amount.
+- **Full**: totals per share class, consistency checks and the exit simulation (*If the company is sold*). Use it for the few companies followed closely, where it is worth entering all the data and the totals per class.
+
+Switch with the button at the bottom of the card. A company that already has totals per class stays in full detail.
+
 ### Cap table from the documents
 
 For a closed round you can let Claude fill the cap table from the legal documents instead of typing it.

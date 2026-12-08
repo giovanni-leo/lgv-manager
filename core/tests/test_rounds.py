@@ -21,7 +21,7 @@ D = date
 class RecordRoundPageTests(TestCase):
     def setUp(self):
         self.fund = f.entity()
-        self.co = Company.objects.create(name="NeuroPath SA")
+        self.co = Company.objects.create(name="NeuroPath SA", cap_table_detail="full")
         self.deal = Deal.objects.create(company=self.co, round_name="Series A", stage="term_sheet",
                                         pre_money=Decimal("8800000"), proposed_ticket=Decimal("400000"))
         self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
@@ -140,3 +140,58 @@ class FormatTests(TestCase):
 
         self.assertEqual(ratio_pct(Decimal("-0.0000001")), "0.0%")
         self.assertEqual(ratio_pct(Decimal("-0.05")), "-5.0%")
+
+
+class SimpleDetailTests(TestCase):
+    """A company followed in simple detail: our position and the rounds, fully diluted worked out."""
+
+    def setUp(self):
+        self.fund = f.entity()
+        self.co = Company.objects.create(name="Small Co")
+        self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        verified_client(self.client, self.user)
+        self.url = f"/companies/{self.co.pk}/rounds/new/"
+
+    def post(self, **fields):
+        data = {"round_name": "Series A", "round_date": "2025-03-01", "currency": "USD", "price_per_share": "2",
+                "amount_raised": "", "pre_money": "", "post_money": "20000000", "fully_diluted": "",
+                "share_class": "", "new_class_name": "Series A", "our_shares": "100000", "our_amount": "",
+                "entity": self.fund.pk, "lead_investors": "", "other_investors": "", "notes": ""}
+        data.update(fields)
+        return self.client.post(self.url, data)
+
+    def test_simple_form_and_stake_from_post_money_over_price(self):
+        self.assertContains(self.client.get(self.url), "followed in simple detail")
+        self.assertEqual(self.post().status_code, 302)
+        self.assertFalse(ShareEvent.objects.filter(company=self.co).exists())
+        self.assertEqual(Investment.objects.get(company=self.co).amount, Decimal("200000.00"))
+        s = company_summary(self.co, D(2026, 1, 1))
+        self.assertTrue(s.simple)
+        self.assertEqual(s.fd.shares, Decimal(10_000_000))       # 20M post-money / 2 per share
+        self.assertEqual(s.ownership.pct_fully_diluted, Decimal("1.0000"))
+        self.assertEqual(s.classes, [])
+        self.assertEqual(s.warnings, [])
+
+    def test_round_we_did_not_join_dilutes_the_stake(self):
+        self.post()
+        self.post(round_name="Series B", round_date="2026-02-01", price_per_share="4", post_money="80000000",
+                  our_shares="", new_class_name="Series B")
+        self.assertEqual(self.co.funding_rounds.count(), 2)
+        self.assertEqual(Investment.objects.filter(company=self.co).count(), 1)
+        s = company_summary(self.co, D(2026, 6, 1))
+        self.assertEqual(s.fd.shares, Decimal(20_000_000))
+        self.assertEqual(s.ownership.pct_fully_diluted, Decimal("0.5000"))
+
+    def test_stated_fully_diluted_wins_and_page_renders(self):
+        self.post(fully_diluted="12500000")
+        s = company_summary(self.co, D(2026, 1, 1))
+        self.assertEqual((s.fd.shares, s.fd.source), (Decimal(12_500_000), "stated"))
+        self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), "simple detail")
+
+    def test_validation_and_mode_switch(self):
+        response = self.post(price_per_share="", post_money="", our_shares="", new_class_name="")
+        self.assertEqual(response.status_code, 200)
+        self.client.post(f"/companies/{self.co.pk}/cap-table-detail/", {"detail": "full"})
+        self.co.refresh_from_db()
+        self.assertEqual(self.co.cap_table_detail, "full")
+        self.assertContains(self.client.get(self.url), "Cap table before this round")

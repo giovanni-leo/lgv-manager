@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 from core.models import CompanyMetric, Interaction, RoundParticipant, Valuation
 
 from .fx import convert
+from . import fully_diluted
 from .ownership import ownership_by_class, ownership_company
 
 RUNWAY_WARNING_MONTHS = Decimal(12)
@@ -110,6 +111,8 @@ class CompanySummary:
     last_report: date | None = None
     last_assembly: date | None = None
     next_assembly: date | None = None
+    simple: bool = False                           # no totals per class: stake worked out from the latest round
+    fd: object = None                              # the fully diluted figure used (simple detail)
 
     @property
     def currency(self):
@@ -118,6 +121,23 @@ class CompanySummary:
     @property
     def warnings(self):
         return [c for c in self.classes if c.has_warning]
+
+
+@dataclass
+class SimpleOwnership:
+    """Same fields the pages use from the database ownership, for a company without totals per class."""
+    my_as_converted: Decimal
+    fully_diluted_total: Decimal | None
+    pct_fully_diluted: Decimal | None
+    pct_basic: Decimal | None = None
+
+
+def _simple_ownership(company, as_of, entity_id):
+    mine = sum((Decimal(r.my_shares) * Decimal(r.conversion_ratio)
+                for r in ownership_by_class(company.pk, as_of, entity_id)), Decimal(0))
+    fd = fully_diluted.estimate(company, as_of)
+    pct = (mine / fd.shares * 100).quantize(Decimal("0.0001")) if fd and fd.shares and mine else None
+    return SimpleOwnership(mine, fd.shares if fd else None, pct), fd
 
 
 def _price_per_common_share(valuation):
@@ -133,8 +153,13 @@ def company_summary(company, as_of=None, fund=None):
     ccy = fund.base_currency if fund else "CHF"
     entity_id = fund.pk if fund else None
     s = CompanySummary(company=company, as_of=as_of, ccy=ccy, fund=fund)
-    s.ownership = ownership_company(company.pk, as_of, entity_id)
-    s.classes = ownership_by_class(company.pk, as_of, entity_id)
+    if company.is_simple:
+        s.simple = True
+        s.ownership, s.fd = _simple_ownership(company, as_of, entity_id)
+        s.classes = []
+    else:
+        s.ownership = ownership_company(company.pk, as_of, entity_id)
+        s.classes = ownership_by_class(company.pk, as_of, entity_id)
     investments = company.investments.filter(invest_date__lte=as_of)
     realizations = company.realizations.filter(realized_on__lte=as_of)
     if fund:

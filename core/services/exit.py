@@ -166,6 +166,8 @@ def exit_analysis(company, exit_text=None):
     """Everything the Exit card shows, or None when the company has no cap table with our shares."""
     from core.models import Investment
 
+    if company.is_simple:
+        return None
     model = build_model(company)
     if not any(c.mine for c in model.classes):
         return None

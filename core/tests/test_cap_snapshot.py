@@ -60,7 +60,7 @@ SERIES_B = dict(
 
 class ApplySnapshotTests(TestCase):
     def setUp(self):
-        self.co = Company.objects.create(name="Field Medical")
+        self.co = Company.objects.create(name="Field Medical", cap_table_detail="full")
         self.ef = InvestingEntity.objects.create(name="Efficient Frontier Holding SA", kind="company")
         InvestingEntity.objects.create(name="Lake Growth Ventures", kind="fund")
 
@@ -153,7 +153,7 @@ class ApplySnapshotTests(TestCase):
 @override_settings(ANTHROPIC_API_KEY="x", AI_ENABLED=True)
 class CapTableJobTests(TestCase):
     def setUp(self):
-        self.co = Company.objects.create(name="Field Medical")
+        self.co = Company.objects.create(name="Field Medical", cap_table_detail="full")
         InvestingEntity.objects.create(name="Efficient Frontier Holding SA", kind="company")
         self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
         verified_client(self.client, self.user)
@@ -247,7 +247,7 @@ class SchemaSizeTests(TestCase):
     def test_reading_with_unknowns_written_as_empty_values(self):
         snap = dict(SERIES_B, round_amount_raised=0, pre_money=0, post_money=0, option_pool_granted=0, caveats="",
                     our_holdings=[], lead_investors=[])
-        co = Company.objects.create(name="X")
+        co = Company.objects.create(name="X", cap_table_detail="full")
         apply_snapshot(co, snap)                                   # 0 and "" mean "not stated"
         self.assertEqual(FundingRound.objects.get().amount, Decimal("29999943.71"))   # stated amount: used as is
         self.assertIsNone(OptionPool.objects.get().granted)

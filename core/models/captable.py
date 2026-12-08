@@ -354,6 +354,10 @@ class Valuation(models.Model):
     share_class = models.ForeignKey(ShareClass, on_delete=models.RESTRICT, null=True, blank=True,
                                     related_name="valuations", verbose_name=_("share class"),
                                     help_text=_("Class the price per share refers to."))
+    fully_diluted_shares = models.BigIntegerField(
+        _("fully diluted shares"), null=True, blank=True,
+        help_text=_("As stated by the company at this valuation. Without it, the app works it out as "
+                    "post-money ÷ price per share."))
     currency = currency_field()
     notes = models.TextField(_("notes"), blank=True, null=True)
 
