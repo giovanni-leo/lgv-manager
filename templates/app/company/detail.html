@@ -6,6 +6,16 @@
     <p class="crumbs">{% if show_portfolio %}<a href="{% url 'portfolio' %}">{% translate "Portfolio" %}</a>{% else %}<a href="{% url 'pipeline' %}">{% translate "Pipeline" %}</a>{% endif %}</p>
     <h1>{{ company.name }} <span class="badge status-{{ company.status }}">{{ company.get_status_display }}</span></h1>
     <p class="muted">{{ company.sector|default:"" }}{% if company.sector and company.city %} · {% endif %}{{ company.city|default:"" }}</p>
+    {% if company.status != "prospect" or company.champion or open_deals %}
+    <div class="champion small">{% translate "Champion" %}:
+      {% if perms.core.change_company %}<form method="post" action="{% url 'set_champion' company.pk %}" class="inline">{% csrf_token %}
+        <select name="champion" onchange="this.form.submit()" aria-label="{% translate 'Champion' %}">
+          <option value="">— {% translate "none" %} —</option>
+          {% for u in colleagues %}<option value="{{ u.pk }}" {% if u.pk == company.champion_id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+        </select><noscript><button class="btn small" type="submit">OK</button></noscript></form>
+      {% elif company.champion %}{{ company.champion.get_full_name|default:company.champion.username }}{% else %}–{% endif %}
+      {% if report_st %}· <a href="{% url 'report_request' company.pk %}">{{ report_st.label }} {% translate "report" %}</a>: <span class="badge rp-{{ report_st.state }}">{% translate report_st.state_label %}</span>{% endif %}</div>
+    {% endif %}
   </div>
   <div class="head-actions">
     {% if company.data_room_url %}<a class="btn" href="{{ company.data_room_url }}" target="_blank" rel="noopener">{% translate "Data room" %} ↗</a>{% endif %}

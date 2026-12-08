@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .models import (AiJob, CoInvestor, FundingRound, FundingRoundInvestor, InboundEmail, Suggestion, Company, CompanyMetric, Contact, RoundParticipant, ConvertibleTerms, Deal, DealStageHistory,
                      Document, DocumentFolder, DocumentLink, FxRate, InvestingEntity, Investment, Interaction,
-                     Milestone, OptionPool, Realization, ShareClass, ShareEvent, Valuation)
+                     Milestone, OptionPool, Realization, ReportRequest, ShareClass, ShareEvent, Valuation)
 from . import admin_users  # noqa: F401  (registers the simplified user admin)
 from .services.ownership import ownership_by_class, ownership_company
 
@@ -202,7 +202,7 @@ class DocumentLinkInline(TabularInline):
 
 @admin.register(Company)
 class CompanyAdmin(ModelAdmin):
-    list_display = ["name", "status", "sector"]
+    list_display = ["name", "status", "sector", "champion"]
     list_filter = ["status"]
     search_fields = ["name", "legal_name", "description"]
     readonly_fields = ["cap_table", "created_at", "updated_at"]
@@ -340,6 +340,14 @@ class MilestoneAdmin(ModelAdmin):
     search_fields = ["title", "company__name"]
     autocomplete_fields = ["company"]
     essential = ["company", "title", "category", "target_date", "status"]
+
+
+@admin.register(ReportRequest)
+class ReportRequestAdmin(ModelAdmin):
+    list_display = ["company", "period_end", "sent_on", "sent_by", "received_on"]
+    search_fields = ["company__name"]
+    autocomplete_fields = ["company"]
+    essential = ["company", "period_end", "sent_on", "received_on"]
 
 
 @admin.register(Interaction)

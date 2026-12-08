@@ -23,10 +23,12 @@ from .funds import active_fund, fund_company_ids
 from .sections import SECTIONS, formfield
 from .services.exit import exit_analysis
 from .services.people import sort_people
+from .services.reports import portfolio_report_statuses, report_status
 from .services.ownership import consistency_warnings
 from .services.portfolio import (company_summary, deal_summary, known_investors, portfolio_totals,
                                  report_documents, runway, timeline)
 from .widgets import IsoDateInput
+from .views_reports import colleagues
 
 OPEN_STAGES = [s.value for s in FUNNEL_STAGES if s != DealStage.INVESTED]
 
@@ -161,6 +163,9 @@ def company_context(request, company):
         "exit": exit_analysis(company, request.GET.get("exit")) if show_portfolio else None,
         "show_portfolio": show_portfolio,
         "fund_positions": _fund_positions(company),
+        "colleagues": colleagues(),
+        "report_st": report_status(company, timezone.localdate()) if company.status == Company.Status.PORTFOLIO
+        else None,
         "nav_section": "portfolio" if show_portfolio else "pipeline",
         "latest_round": funding_rounds[0] if funding_rounds else None,
         "next_event": _next_event(company, summary),
@@ -252,6 +257,12 @@ def deal_stage(request, pk):
                 response["HX-Refresh"] = "true"
                 return response
         deal.stage = stage
+        if (stage in FUNNEL_STAGES[FUNNEL_STAGES.index(DealStage.FIRST_MEETING):]
+                and deal.company.champion_id is None):
+            deal.company.champion = request.user          # qualified: whoever moves it follows the company
+            deal.company.save(update_fields=["champion", "updated_at"])
+            messages.info(request, f"You are now the champion of {deal.company.name}. Change it on the company "
+                                   "page if someone else follows it.")
         if stage in (DealStage.INVESTED, DealStage.PASSED) and not deal.closed_on:
             deal.closed_on = timezone.localdate()
         if stage == DealStage.INVESTED and deal.company.status == Company.Status.PROSPECT:
@@ -404,7 +415,13 @@ def home(request):
     if fund:
         rounds, recent = rounds.filter(company_id__in=company_ids), recent.filter(company_id__in=company_ids)
         warnings = [w for w in warnings if w["company_id"] in company_ids]
+    report_tasks, reports_missing = [], 0
+    if can_companies:
+        statuses = portfolio_report_statuses(today, company_ids)
+        report_tasks = [r for r in statuses if r.needs_action and r.company.champion_id == request.user.pk]
+        reports_missing = sum(1 for r in statuses if r.state == "overdue")
     return render(request, "core/home.html", {
+        "report_tasks": report_tasks, "reports_missing": reports_missing,
         "deadlines": deadlines, "alerts": alerts, "assemblies": assemblies, "warnings": warnings,
         "recent_rounds": rounds.select_related("company").prefetch_related("investors__co_investor")
         .order_by("-announced_on", "-id")[:8] if can_companies else [],

@@ -228,3 +228,9 @@ ol.timeline time { color: var(--muted); font-size: .85rem; margin-right: .4rem; 
 .cap-snapshot p { margin: .3rem 0; }
 .fund-badge { background: #e6f2ee; color: #0b6e4f; font-size: .7rem; margin-left: .3rem; }
 .fund-title { margin: 1.2rem 0 .4rem; font-size: 1.15rem; }
+.badge.rp-received { background: var(--accent-soft); color: var(--ok); }
+.badge.rp-overdue { background: var(--bad-soft); color: var(--bad); }
+.badge.rp-to_request, .badge.rp-follow_up { background: var(--warn-soft); color: var(--warn); }
+.mail-preview { white-space: pre-wrap; font: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; }
+form.inline { display: inline; }
+.champion select { font-size: inherit; padding: .1rem .3rem; }

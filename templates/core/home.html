@@ -13,6 +13,18 @@
       {% empty %}<li class="muted">{% translate "Nothing due." %}</li>{% endfor %}
     </ul>
   </section>
+  {% if perms.core.view_company %}
+  <section class="card">
+    <header><h2>{% translate "Company reports" %}</h2><a class="btn small subtle" href="{% url 'reports' %}">{% translate "All" %}</a></header>
+    <ul class="docs">
+      {% for st in report_tasks %}
+      <li><a href="{% url 'report_request' st.company.pk %}"><strong>{{ st.company.name }}</strong></a> · {{ st.label }}
+        <span class="badge rp-{{ st.state }}">{% translate st.state_label %}</span> <span class="muted">{% translate "due" %} {{ st.due_on|date:"Y-m-d" }}</span></li>
+      {% empty %}<li class="muted">{% translate "Nothing to request for your companies." %}</li>{% endfor %}
+    </ul>
+    {% if reports_missing %}<p class="muted small">{% blocktranslate count n=reports_missing %}{{ n }} company report past the deadline in total.{% plural %}{{ n }} company reports past the deadline in total.{% endblocktranslate %}</p>{% endif %}
+  </section>
+  {% endif %}
   <section class="card">
     <header><h2>{% translate "Runway alerts" %}</h2></header>
     <ul class="docs">

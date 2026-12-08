@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Report request" %} – {{ company.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'reports' %}">{% translate "Reports" %}</a> › <a href="{% url 'company_detail' company.pk %}">{{ company.name }}</a></p>
+<h1>{{ st.label }} {% translate "report" %} – {{ company.name }} <span class="badge rp-{{ st.state }}">{% translate st.state_label %}</span></h1>
+<p class="muted">{% translate "Period ended" %} {{ st.period_end|date:"Y-m-d" }} · {% translate "due" %} {{ st.due_on|date:"Y-m-d" }}
+  · {% translate "champion" %}: {% if company.champion %}{{ company.champion.get_full_name|default:company.champion.username }}{% else %}{% translate "none" %}{% endif %}
+  {% if st.request.sent_on %}· {% translate "requested on" %} {{ st.request.sent_on|date:"Y-m-d" }}{% endif %}</p>
+{% if company.champion and not is_champion %}<p class="notice">{% translate "You are not the champion of this company: normally the champion sends the request." %}</p>{% endif %}
+
+<section class="card">
+  <h2>{% translate "The email" %}</h2>
+  {% if mail.to %}<p><strong>{% translate "To" %}:</strong> {% for p in mail.to %}{{ p.full_name }} &lt;{{ p.email }}&gt;{% if p.role %} ({{ p.role }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  {% else %}<p class="notice">{% translate "No contact of the company has an email address: add the CEO or CFO in the Contacts card, or type the address in your mail program." %}</p>{% endif %}
+  <p><strong>{% translate "Subject" %}:</strong> <span id="mail-subject">{{ mail.subject }}</span></p>
+  <pre class="mail-preview" id="mail-body">{{ mail.body }}</pre>
+  <div class="actions">
+    <a class="btn primary" href="{{ mail.mailto }}">✉ {% translate "Open in my mail program" %}</a>
+    <button class="btn" type="button" id="copy-mail">{% translate "Copy the text" %}</button>
+  </div>
+  <p class="muted small">{% translate "Send it from your own mailbox and adapt it as you like. When the company answers, forward the report to the app mailbox (or upload it in Documents as Investor report): the status turns to received." %}</p>
+</section>
+
+{% if perms.core.change_company %}
+<div class="actions">
+  <form method="post" action="{% url 'report_mark' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="sent">
+    <button class="btn primary" type="submit">{% if st.request.sent_on %}{% translate "Mark the reminder as sent" %}{% else %}{% translate "Mark as sent" %}{% endif %}</button></form>
+  <form method="post" action="{% url 'report_mark' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="received">
+    <button class="btn" type="submit">{% translate "Report received" %}</button></form>
+</div>
+{% endif %}
+<script>
+document.getElementById("copy-mail").addEventListener("click", function () {
+  const text = "Subject: " + document.getElementById("mail-subject").textContent + "\n\n" + document.getElementById("mail-body").textContent;
+  navigator.clipboard.writeText(text).then(() => { this.textContent = "Copied ✓"; });
+});
+</script>
+{% endblock %}

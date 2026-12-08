@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load i18n vc %}
+{% block title %}{% translate "Reports" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "Company reports" %}{% if fund %} <span class="muted">· {{ fund.label }}</span>{% endif %}</h1></div>
+<p class="muted">{% blocktranslate %}Each portfolio company sends a report at the end of every period (quarterly unless set otherwise on the company) within {{ due_days }} days. The app prepares the request; the champion sends it from their own mailbox and clicks “Mark as sent”. Without an answer after {{ follow_up_days }} days the app suggests a reminder. A report is received when a report or financial statements dated on or after the period end are in the company's documents, e.g. forwarded to the app mailbox, or when someone clicks “Received”.{% endblocktranslate %}</p>
+
+<section class="card wide">
+  <header><h2>{% translate "My companies" %}</h2></header>
+  {% if mine %}
+  <table class="list"><tbody>{% for st in mine %}
+    <tr><td><a href="{% url 'company_detail' st.company.pk %}"><strong>{{ st.company.name }}</strong></a></td>
+      <td>{{ st.label }}</td><td><span class="badge rp-{{ st.state }}">{% translate st.state_label %}</span></td>
+      <td class="muted">{% translate "due" %} {{ st.due_on|date:"Y-m-d" }}</td>
+      <td>{% include "app/_report_actions.html" %}</td></tr>
+  {% endfor %}</tbody></table>
+  {% else %}<p class="muted">{% translate "You are not the champion of any portfolio company." %}</p>{% endif %}
+</section>
+
+<section class="card wide">
+  <header><h2>{% translate "All portfolio companies" %}</h2></header>
+  <div class="table-scroll"><table class="list">
+    <thead><tr><th>{% translate "Company" %}</th><th>{% translate "Champion" %}</th><th>{% translate "Period" %}</th><th>{% translate "Status" %}</th><th>{% translate "Due" %}</th><th>{% translate "Requested" %}</th><th></th></tr></thead>
+    <tbody>{% for st in rows %}
+    <tr><td><a href="{% url 'company_detail' st.company.pk %}">{{ st.company.name }}</a></td>
+      <td>{% if st.company.champion %}{{ st.company.champion.get_full_name|default:st.company.champion.username }}{% else %}<span class="badge warn">{% translate "none" %}</span>{% endif %}</td>
+      <td>{{ st.label }}</td><td><span class="badge rp-{{ st.state }}">{% translate st.state_label %}</span></td>
+      <td>{{ st.due_on|date:"Y-m-d" }}</td><td>{{ st.request.sent_on|date:"Y-m-d"|default:"–" }}</td>
+      <td>{% include "app/_report_actions.html" %}</td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">{% translate "No portfolio companies." %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

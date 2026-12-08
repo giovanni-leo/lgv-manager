@@ -1,5 +1,6 @@
 """Investing entities, companies, contacts and FX rates."""
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -97,6 +98,11 @@ class Company(models.Model):
         help_text=_("Full: the shares outstanding of every class are recorded (checks, exit scenarios). "
                     "Simple: only our shares and the rounds; the fully diluted shares are worked out from the "
                     "latest round."))
+    champion = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="championed_companies", verbose_name=_("champion"),
+        help_text=_("The colleague who follows the company: assigned when its deal reaches Qualified, "
+                    "asks for the periodic reports."))
     data_room_url = models.TextField(_("data room / reporting link"), null=True, blank=True,
                                      help_text=_("Where the company shares reports, minutes and the cap table."))
     created_at = created_at_field()

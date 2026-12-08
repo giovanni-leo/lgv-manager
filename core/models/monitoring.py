@@ -1,5 +1,6 @@
 """Company metrics, milestones and the interaction log."""
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -132,3 +133,28 @@ class Interaction(models.Model):
 
     def __str__(self):
         return f"{self.occurred_on} {self.summary[:60]}"
+
+
+class ReportRequest(models.Model):
+    """Our request to a company for its periodic report, prepared by the app and sent by the champion."""
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="report_requests",
+                                verbose_name=_("company"))
+    period_end = models.DateField(_("period end"), help_text=_("Last day of the quarter (or period) reported."))
+    sent_on = models.DateField(_("requested on"), null=True, blank=True)
+    sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="+", verbose_name=_("requested by"))
+    received_on = models.DateField(_("received on"), null=True, blank=True,
+                                   help_text=_("Set by hand when the report arrived without a document in the app."))
+    notes = models.TextField(_("notes"), blank=True, null=True)
+
+    class Meta:
+        db_table = "report_requests"
+        ordering = ["company", "-period_end"]
+        verbose_name = _("report request")
+        verbose_name_plural = _("report requests")
+        constraints = [models.UniqueConstraint(fields=["company", "period_end"],
+                                               name="report_requests_company_period_key")]
+
+    def __str__(self):
+        return f"{self.company} – {self.period_end}"

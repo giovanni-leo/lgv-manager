@@ -198,6 +198,20 @@ The app manages several **funds** (today EFH in US dollars, LGV1 in Swiss francs
 
 The **Pipeline** shows one card per **deal** (a round the fund looks at), while **Portfolio** lists **companies** we have invested in, once each. A company can therefore have several deals over time. A card in the *Invested* column opens the **company** page, where the position, cap table and documents are; the other cards open the deal.
 
+## Champion and company reports
+
+Every company has a **champion**: the colleague who follows it. When a deal is moved to *Qualified* (or later) and the company has no champion yet, the person who moved it becomes the champion. Change it at the top of the company page (*Champion* list).
+
+Each portfolio company sends a report at the end of every period (quarterly, unless *reporting frequency* on the company says otherwise) within **30 days**. The **Reports** page in the top menu shows, for the selected fund, each company's period, deadline and status:
+
+- **Request to send**: the period has ended and nobody has asked yet. Click **Prepare the request**: the app writes the email (to the CEO and CFO of the company if their email is in Contacts) and **Open in my mail program** opens it in your mailbox, ready to adapt and send. Then click **Mark as sent**.
+- **Requested, waiting**: sent less than 14 days ago.
+- **No answer: send a reminder**: 14 days without an answer; the prepared text becomes a reminder.
+- **Missing (past the deadline)**: 30 days after the period end and still no report.
+- **Received**: a document of category *Investor report*, *Financial statements* or *Board material* dated on or after the period end is in the company's documents (for example forwarded to the app mailbox), or someone clicked **Received**.
+
+The champion's open requests also appear on **Home** under *Company reports*.
+
 ## Documents
 
 The **Documents** page finds any document of any company. Type words in the search box: Claude's PDFs and Word files are searched **inside**, the matching words are highlighted, and scanned images can only be found by title or file name. Filter by company, category (investor report, board material, charter…), folder and year.
