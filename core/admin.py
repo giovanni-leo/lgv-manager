@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .models import (AiJob, CoInvestor, FundingRound, FundingRoundInvestor, InboundEmail, Suggestion, Company, CompanyMetric, Contact, RoundParticipant, ConvertibleTerms, Deal, DealStageHistory,
                      Document, DocumentFolder, DocumentLink, FxRate, InvestingEntity, Investment, Interaction,
-                     Milestone, OptionPool, Realization, ReportRequest, ShareClass, ShareEvent, Valuation)
+                     FundReport, FundReportCompany, Milestone, OptionPool, Realization, ReportRequest, ShareClass, ShareEvent, Valuation)
 from . import admin_users  # noqa: F401  (registers the simplified user admin)
 from .services.ownership import ownership_by_class, ownership_company
 
@@ -275,11 +275,12 @@ class DealAdmin(ModelAdmin):
 
 @admin.register(Investment)
 class InvestmentAdmin(EntityFieldMixin, ModelAdmin):
-    list_display = ["invest_date", "company", "entity", "instrument", "amount", "currency"]
+    list_display = ["invest_date", "company", "entity", "instrument", "round_name", "amount", "currency"]
     list_filter = ["entity", "instrument"]
     search_fields = ["company__name", "notes"]
     autocomplete_fields = ["company", "deal", "share_class", "converted_from", "source_document"]
-    essential = ["company", "entity", "invest_date", "instrument", "share_class", "shares", "amount", "currency"]
+    essential = ["company", "entity", "invest_date", "instrument", "round_name", "share_class", "shares", "amount",
+                 "currency"]
     inlines = [ConvertibleTermsInline]
 
 
@@ -340,6 +341,21 @@ class MilestoneAdmin(ModelAdmin):
     search_fields = ["title", "company__name"]
     autocomplete_fields = ["company"]
     essential = ["company", "title", "category", "target_date", "status"]
+
+
+class FundReportCompanyInline(admin.StackedInline):
+    model = FundReportCompany
+    extra = 0
+    fields = ["company", "include", "position", "tagline", "body", "highlight"]
+    autocomplete_fields = ["company"]
+
+
+@admin.register(FundReport)
+class FundReportAdmin(ModelAdmin):
+    list_display = ["fund", "period_end", "updated_at"]
+    list_filter = ["fund"]
+    essential = ["fund", "period_end", "executive_summary", "highlights"]
+    inlines = [FundReportCompanyInline]
 
 
 @admin.register(ReportRequest)
@@ -406,7 +422,7 @@ class RoundParticipantAdmin(ModelAdmin):
 class InvestingEntityAdmin(ModelAdmin):
     list_display = ["code", "name", "kind", "base_currency"]
     search_fields = ["name", "code"]
-    essential = ["name", "code", "kind", "base_currency"]
+    essential = ["name", "code", "kind", "base_currency", "report_template"]
 
 
 @admin.register(FxRate)

@@ -234,3 +234,10 @@ ol.timeline time { color: var(--muted); font-size: .85rem; margin-right: .4rem; 
 .mail-preview { white-space: pre-wrap; font: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; }
 form.inline { display: inline; }
 .champion select { font-size: inherit; padding: .1rem .3rem; }
+.report-form textarea { width: 100%; }
+.report-form input[type=text] { width: 100%; }
+.report-section { border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; margin: .75rem 0; }
+.report-section.muted-section { opacity: .65; }
+.report-section .field { display: block; margin-top: .4rem; }
+tr.strong td { font-weight: 600; font-style: italic; }
+.sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: .5rem 0; }

@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Investor reports" %}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'reports' %}">{% translate "Reports" %}</a></p>
+<h1>{% translate "Quarterly investor reports" %}</h1>
+<p class="muted">{% translate "The report of a fund is written here: the executive summary and the highlights by hand, the update of each company drafted by Claude from the company's reports and checked by its champion. The figures (investments of the quarter, portfolio valuation) come from the portfolio. The Word file is built on the previous quarter's report of the fund." %}</p>
+{% for row in rows %}
+<section class="card wide">
+  <header><h2>{{ row.fund.label }} <span class="muted small">{{ row.fund.name }} · {{ row.fund.base_currency }}</span></h2>
+    {% if perms.core.add_fundreport %}<form method="post" action="{% url 'fund_report_start' %}" class="inline">{% csrf_token %}<input type="hidden" name="fund" value="{{ row.fund.pk }}"><button class="btn small primary" type="submit">{% blocktranslate %}Open the {{ next_label }} report{% endblocktranslate %}</button></form>{% endif %}</header>
+  <ul class="docs">{% for r in row.reports %}<li><a href="{% url 'fund_report' r.pk %}">{{ r }}</a> <span class="muted small">{% translate "updated" %} {{ r.updated_at|date:"Y-m-d" }}</span></li>
+  {% empty %}<li class="muted">{% translate "No report yet." %}</li>{% endfor %}</ul>
+  {% if not row.fund.report_template %}<p class="notice small">{% translate "No Word template yet: upload the latest investor report of this fund on the report page." %}</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

@@ -5,7 +5,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 from two_factor.urls import urlpatterns as tf_urls
 
-from core import funds, views, views_ai, views_app, views_documents, views_merge, views_reports, views_rounds
+from core import funds, views, views_ai, views_app, views_documents, views_fund_reports, views_merge, views_reports, views_rounds
 from core.views_auth import FundQRGeneratorView, FundSetupView
 from core.admin_site import patch_admin_site
 
@@ -38,6 +38,11 @@ urlpatterns = [
     path("companies/<int:pk>/", views_app.company_detail, name="company_detail"),
     path("companies/<int:pk>/merge/", views_merge.company_merge, name="company_merge"),
     path("reports/", views_reports.reports_overview, name="reports"),
+    path("fund-reports/", views_fund_reports.fund_reports, name="fund_reports"),
+    path("fund-reports/start/", views_fund_reports.fund_report_start, name="fund_report_start"),
+    path("fund-reports/<int:pk>/", views_fund_reports.fund_report, name="fund_report"),
+    path("fund-reports/<int:pk>/template/", views_fund_reports.fund_report_template, name="fund_report_template"),
+    path("fund-reports/<int:pk>/word/", views_fund_reports.fund_report_word, name="fund_report_word"),
     path("companies/<int:company_pk>/report-request/", views_reports.report_request, name="report_request"),
     path("companies/<int:company_pk>/report-request/mark/", views_reports.report_mark, name="report_mark"),
     path("companies/<int:company_pk>/champion/", views_reports.set_champion, name="set_champion"),

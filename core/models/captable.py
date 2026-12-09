@@ -203,6 +203,8 @@ class Investment(models.Model):
                                     related_name="investments", verbose_name=_("share class"))
     invest_date = models.DateField(_("investment date"))
     instrument = models.TextField(_("instrument"), choices=Instrument.choices)
+    round_name = models.TextField(_("round"), blank=True, null=True,
+                                  help_text=_("As shown in the investor report, e.g. Seed, Series A, CLA to Series A."))
     shares = models.BigIntegerField(_("shares"), null=True, blank=True,
                                     help_text=_("Required for equity. For warrants: shares obtainable."))
     price_per_share = price_field(_("price per share"))

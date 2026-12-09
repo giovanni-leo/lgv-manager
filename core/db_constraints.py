@@ -67,6 +67,10 @@ FK_ACTIONS = [
     ("companies", "champion_id", "auth_user", "SET NULL"),
     ("report_requests", "company_id", "companies", "CASCADE"),
     ("report_requests", "sent_by_id", "auth_user", "SET NULL"),
+    ("fund_reports", "fund_id", "investing_entities", "CASCADE"),
+    ("fund_reports", "created_by_id", "auth_user", "SET NULL"),
+    ("fund_report_companies", "report_id", "fund_reports", "CASCADE"),
+    ("fund_report_companies", "company_id", "companies", "CASCADE"),
 ]
 
 # Tables whose (share_class_id, company_id) must match share_classes(id, company_id).

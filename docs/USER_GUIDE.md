@@ -212,6 +212,17 @@ Each portfolio company sends a report at the end of every period (quarterly, unl
 
 The champion's open requests also appear on **Home** under *Company reports*.
 
+## Quarterly investor report
+
+**Reports › Quarterly investor report** prepares the Word report of a fund for investors, on the model of the previous quarter's report.
+
+1. **Model**: the first time, upload the Word file of the latest report of the fund (*Upload the model*). Its cover, fund information, logos, page layout and disclaimer are kept; the quarter, the quarter-end date and the sections below are rewritten. After the final edits in Word, upload the report you sent: it becomes the model of the next quarter.
+2. **Open the report** of the quarter (*Open the Q4 2026 report*). Taglines, order of the companies and fund figures are carried over from the previous report.
+3. **Section 1**: write the executive summary (the letter after "Dear Investor,"; an empty line between paragraphs) and, if you like, the key highlights (one per line; left empty, the highlight of each company is used). The investments of the quarter are listed automatically. Enter committed capital, drawdowns and distributions (from the backoffice); left empty, the model's figures stay.
+4. **Section 2**: the portfolio valuation is computed from the investments of the fund: cost, fair value (the value reported by the fund, the latest round price for shares, cost otherwise), realised proceeds, multiple. Investments of the quarter appear in bold italic. The *Round* column comes from the *round* field of each investment (Data › Investments).
+5. **Section 3**: tick the companies to include. **Draft with Claude** writes the update from the company's quarterly reports and board papers of the quarter (in its documents), in the style of the previous report; **Draft all with Claude** does it for every company with material. The champion reads and corrects the text. Order sets the sequence in the report.
+6. **Save and download Word**, then finish in Word (page breaks, table of contents page numbers, logos of new companies).
+
 ## Documents
 
 The **Documents** page finds any document of any company. Type words in the search box: Claude's PDFs and Word files are searched **inside**, the matching words are highlighted, and scanned images can only be found by title or file name. Filter by company, category (investor report, board material, charter…), folder and year.

@@ -5,6 +5,7 @@ from .documents import Document, DocumentFolder, DocumentLink
 from .funding import FundingRound, FundingRoundInvestor
 from .monitoring import CompanyMetric, Interaction, Milestone, ReportRequest
 from .parties import BoardRole, CoInvestor, Company, Contact, FxRate, InvestingEntity, ReportingFrequency
+from .reporting import FundReport, FundReportCompany
 from .pipeline import FUNNEL_STAGES, Deal, DealStage, DealStageHistory, RoundParticipant
 
 __all__ = [
@@ -13,5 +14,5 @@ __all__ = [
     "BoardRole", "CoInvestor", "Company", "CompanyMetric", "ReportingFrequency", "RoundParticipant", "Contact", "ConvertibleTerms", "Currency", "Deal", "DealStage",
     "DealStageHistory", "Document", "DocumentFolder", "DocumentLink", "FUNNEL_STAGES", "FxRate", "Interaction",
     "InvestingEntity", "Investment", "Milestone", "OptionPool", "Realization", "ShareClass",
-    "ReportRequest", "ShareEvent", "Valuation",
+    "FundReport", "FundReportCompany", "ReportRequest", "ShareEvent", "Valuation",
 ]

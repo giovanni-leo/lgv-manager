@@ -130,7 +130,8 @@ def record_round(company: Company, data: RoundInput) -> RoundResult:
         investment = Investment.objects.create(
             company=company, entity=data.entity, deal=data.deal, share_class=cls, invest_date=data.round_date,
             instrument=Investment.Instrument.EQUITY, shares=our_shares, price_per_share=price,
-            amount=our_amount or Decimal(0), currency=data.currency, notes=data.round_name)
+            amount=our_amount or Decimal(0), currency=data.currency, notes=data.round_name,
+            round_name=data.round_name.strip() or None)
 
     # Option pool after the round.
     if data.pool_size is not None or data.warrants is not None:
@@ -255,7 +256,8 @@ def record_round_simple(company: Company, data: SimpleRoundInput) -> RoundResult
         investment = Investment.objects.create(
             company=company, entity=data.entity, deal=data.deal, share_class=cls, invest_date=data.round_date,
             instrument=Investment.Instrument.EQUITY, shares=our_shares, price_per_share=price,
-            amount=our_amount or Decimal(0), currency=data.currency, notes=data.round_name)
+            amount=our_amount or Decimal(0), currency=data.currency, notes=data.round_name,
+            round_name=data.round_name.strip() or None)
 
     raised = _money(data.amount_raised)
     pre, post = _money(data.pre_money), _money(data.post_money)

@@ -44,6 +44,14 @@ def queue_cap_table(company, document_ids, user=None):
                                           params={"documents": list(document_ids)})
 
 
+def queue_report_update(section, user=None):
+    """Queue the drafting of a company's update in a quarterly report."""
+    active = AiJob.objects.filter(kind=AiJob.Kind.REPORT_UPDATE, params__section=section.pk,
+                                  status__in=["queued", "running"]).first()
+    return active or AiJob.objects.create(kind=AiJob.Kind.REPORT_UPDATE, company=section.company,
+                                          requested_by=user, params={"section": section.pk})
+
+
 def claim_next_job():
     with transaction.atomic():
         job = (AiJob.objects.select_for_update(skip_locked=True).filter(status=AiJob.Status.QUEUED)
@@ -69,6 +77,8 @@ def run_job(job):
             run_email(job)
         elif job.kind == AiJob.Kind.CAP_TABLE:
             run_cap_table(job)
+        elif job.kind == AiJob.Kind.REPORT_UPDATE:
+            run_report_update(job)
         job.status = AiJob.Status.DONE
     except Exception as exc:  # the job records the failure; the worker keeps running
         log.exception("Job %s failed", job.pk)
@@ -377,3 +387,55 @@ def run_email(job):
         inbound.save()
     count = job.suggestions.count()
     job.summary = f"{company.name}: {count} suggestion{'s' if count != 1 else ''}, {len(documents)} document(s)."
+
+
+# --- Company update for the investor report --------------------------------------------------------
+
+def run_report_update(job):
+    from core.models import FundReportCompany
+    from core.services.fund_report import quarter_start, update_documents
+    from core.services.reports import period_label
+
+    section = FundReportCompany.objects.select_related("report__fund", "company").filter(
+        pk=job.params.get("section")).first()
+    if section is None:
+        raise claude.AiError("The report section no longer exists.")
+    report, company = section.report, section.company
+    docs = list(update_documents(company, report.period_end)[:6])
+    payload = []
+    for d in docs:
+        with d.file.open("rb") as fh:
+            payload.append({"title": f"{d.title} ({d.get_category_display()}"
+                                     + (f", {d.document_date}" if d.document_date else "") + ")",
+                            "filename": d.original_filename, "mime_type": d.mime_type, "data": fh.read()})
+    start = quarter_start(report.period_end)
+    lines = [f"- {i.occurred_on} {i.get_kind_display()}: {i.summary}"
+             + (f" {i.details}" if getattr(i, "details", None) else "")
+             for i in company.interactions.filter(occurred_on__gte=start, occurred_on__lte=report.period_end)
+             .order_by("occurred_on")]
+    for m in company.metrics.filter(as_of__gte=start, as_of__lte=report.period_end).order_by("as_of"):
+        figures = ", ".join(f"{label} {value:,.0f}" for label, value in (
+            ("cash", m.cash), ("monthly burn", m.monthly_burn), ("revenue TTM", m.revenue_ttm)) if value is not None)
+        if figures:
+            lines.append(f"- figures as of {m.as_of} ({m.currency}): {figures}")
+    for r in company.funding_rounds.filter(announced_on__gte=start, announced_on__lte=report.period_end):
+        lines.append(f"- financing: {r.round_name} {r.announced_on}"
+                     + (f", {r.currency} {r.amount:,.0f}" if r.amount else ""))
+    previous = (FundReportCompany.objects.filter(company=company, report__fund=report.fund,
+                                                 report__period_end__lt=report.period_end)
+                .exclude(body="").order_by("-report__period_end").first())
+    draft, usage, unread = claude.draft_company_update(
+        company.name, period_label(report.period_end), payload, "\n".join(lines),
+        previous.body if previous else "")
+    _record_usage(job, usage)
+    section.body = "\n\n".join(p.strip() for p in draft.paragraphs if p.strip())
+    if draft.tagline.strip() and not section.tagline.strip():
+        section.tagline = draft.tagline.strip()
+    section.highlight = draft.highlight.strip()
+    section.include = True
+    section.drafted_by_claude = True
+    section.save()
+    used = ", ".join(d.title for d in docs) or "no documents (notes only)"
+    job.summary = (f"{company.name}: update drafted from {used}."
+                   + (f" Caveats: {draft.caveats}" if draft.caveats.strip() else "")
+                   + (f" Not read: {'; '.join(unread)}" if unread else ""))

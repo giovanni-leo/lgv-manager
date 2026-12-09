@@ -23,6 +23,10 @@ class InvestingEntity(models.Model):
     name = models.TextField(_("name"), unique=True)
     code = models.CharField(_("short name"), max_length=12, unique=True, null=True, blank=True,
                             help_text=_("Shown in the fund selector and on cards, e.g. EFH, LGV1, LGV2."))
+    report_template = models.FileField(
+        _("quarterly report template"), upload_to="report-templates/", max_length=512, null=True, blank=True,
+        help_text=_("The Word file of the latest quarterly investor report: the next one is built on it "
+                    "(cover, fund information, logos, disclaimer)."))
     kind = models.TextField(_("kind"), choices=Kind.choices)
     base_currency = currency_field(verbose_name=_("fund currency"),
                                    help_text=_("Totals of this fund are shown in this currency."))

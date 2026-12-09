@@ -1,0 +1,67 @@
+{% extends "base.html" %}{% load i18n vc %}
+{% block title %}{{ report }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'reports' %}">{% translate "Reports" %}</a> › <a href="{% url 'fund_reports' %}">{% translate "Investor reports" %}</a></p>
+<div class="page-head">
+  <h1>{{ report.fund.name }} <span class="muted">· {% translate "Investor report" %} {{ label }}</span></h1>
+  <div class="head-actions"><a class="btn primary" href="{% url 'fund_report_word' report.pk %}">⬇ {% translate "Download Word" %}</a></div>
+</div>
+<section class="card wide">
+  <p class="small">{% if report.fund.report_template %}{% translate "Model" %}: <strong>{{ report.fund.report_template.name|cut:"report-templates/" }}</strong>. {% translate "Cover, fund information, logos and disclaimer come from it; the quarter, the dates and everything below are rewritten." %}{% else %}<span class="notice">{% translate "Upload the Word file of the previous investor report of this fund: the new one is built on it." %}</span>{% endif %}</p>
+  {% if perms.core.change_investingentity %}<form method="post" enctype="multipart/form-data" action="{% url 'fund_report_template' report.pk %}" class="quick-add">{% csrf_token %}
+    <input type="file" name="template" accept=".docx" required> <button class="btn small" type="submit">{% if report.fund.report_template %}{% translate "Replace the model" %}{% else %}{% translate "Upload the model" %}{% endif %}</button></form>
+  <p class="muted small">{% translate "After the final edits in Word, upload the sent report here: it becomes the model of the next quarter (with its logos and wording)." %}</p>{% endif %}
+</section>
+
+<form method="post" class="report-form">{% csrf_token %}
+{% if form.errors %}<div class="notice">{{ form.errors }}</div>{% endif %}
+<section class="card wide">
+  <h2>{% translate "Section 1 – Fund updates" %}</h2>
+  <label class="field span-all"><span>{% translate "Executive summary (after “Dear Investor,”)" %}</span>{{ form.executive_summary }}</label>
+  <label class="field span-all"><span>{% translate "Key highlights, one per line" %} <span class="muted small">({% translate "empty: the highlight of each company below" %})</span></span>{{ form.highlights }}</label>
+  <h3>{% translate "Investments in the quarter" %} <span class="muted small">({% translate "from the portfolio" %})</span></h3>
+  <ul class="docs">{% for inv in investments %}<li>{{ inv.company.name }} · {{ inv.invest_date|date:"Y-m-d" }} · {{ inv.amount|money:inv.currency }} · {{ inv.round_name|default:inv.get_instrument_display }}</li>
+  {% empty %}<li class="muted">{% translate "None." %}</li>{% endfor %}</ul>
+  <h3>{% translate "Fund summary" %} ({{ ccy }})</h3>
+  <div class="form-grid">
+    <label class="field"><span>{{ form.committed_capital.label }}</span>{{ form.committed_capital }}</label>
+    <label class="field"><span>{{ form.drawdowns.label }}</span>{{ form.drawdowns }}</label>
+    <label class="field"><span>{{ form.distributions.label }}</span>{{ form.distributions }}</label>
+  </div>
+  <p class="muted small">{% translate "Empty: the figures of the model stay as they are." %}</p>
+</section>
+
+<section class="card wide">
+  <h2>{% translate "Section 2 – Portfolio valuation" %} <span class="muted small">{% if val.valued_on %}{% translate "latest revaluation" %} {{ val.valued_on|date:"Y-m-d" }}{% endif %}</span></h2>
+  {% for m in val.missing %}<p class="notice small">⚠ {{ m }}</p>{% endfor %}
+  <div class="table-scroll"><table class="list">
+    <thead><tr><th>{% translate "Company" %}</th><th>{% translate "Date" %}</th><th>{% translate "Round" %}</th><th class="num">{% translate "Cost" %}</th><th class="num">{% translate "Fair value" %}</th><th class="num">{% translate "Realised" %}</th><th class="num">{% translate "Total" %}</th><th class="num">{% translate "Multiple" %}</th></tr></thead>
+    <tbody>{% for r in val.rows %}<tr{% if r.is_new %} class="strong"{% endif %}><td>{{ r.company.name }}</td><td>{{ r.invested_on|date:"Y-m" }}</td><td>{{ r.round|default:"–" }}</td>
+      <td class="num">{{ r.cost|num }}</td><td class="num">{{ r.fair_value|num }}</td><td class="num">{% if r.realized %}{{ r.realized|num }}{% endif %}</td><td class="num">{{ r.total|num }}</td><td class="num">{{ r.multiple|multiple }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="muted small">{% translate "The round names come from the investments (Data › Investments › round). New investments of the quarter are shown in bold italic in Word." %}</p>
+</section>
+
+<section class="card wide">
+  <header><h2>{% translate "Section 3 – Companies updates" %}</h2>
+    {% if can_edit %}<button class="btn small" type="submit" name="draft" value="all">✨ {% translate "Draft all with Claude" %}</button>{% endif %}</header>
+  <p class="muted small">{% translate "Tick the companies to include. Claude drafts the update from the reports and board papers of the quarter in the company's documents; the champion checks and corrects it. Paragraphs are separated by an empty line." %}</p>
+  {% for s in sections %}
+  <fieldset class="report-section{% if not s.include %} muted-section{% endif %}">
+    <legend><label><input type="checkbox" name="s{{ s.pk }}-include" {% if s.include %}checked{% endif %}> <strong>{{ s.company.name }}</strong></label>
+      <span class="muted small">· {% translate "champion" %}: {% if s.company.champion %}{{ s.company.champion.get_full_name|default:s.company.champion.username }}{% else %}–{% endif %}</span>
+      · <label class="small">{% translate "order" %} <input type="number" name="s{{ s.pk }}-position" value="{{ s.position }}" style="width:4.5rem"></label></legend>
+    <p class="small">{% translate "Material of the quarter" %}:
+      {% for d in s.docs %}<a href="{{ d.file.url }}" target="_blank" rel="noopener">{{ d.title|truncatechars:50 }}</a>{% if d.document_date %} <span class="muted">({{ d.document_date|date:"Y-m-d" }})</span>{% endif %}{% if not forloop.last %}, {% endif %}
+      {% empty %}<span class="muted">{% translate "none in the documents" %}</span>{% endfor %}
+      {% if can_edit %}<button class="btn small" type="submit" name="draft" value="{{ s.pk }}">✨ {% translate "Draft with Claude" %}</button>{% endif %}
+      {% if s.job %}<span class="muted small">· {% translate "Claude" %}: {{ s.job.get_status_display }}{% if s.job.status == "failed" %} – {{ s.job.error|truncatechars:200 }}{% elif s.job.status == "done" and s.job.summary %} – {{ s.job.summary|truncatechars:300 }}{% endif %}</span>{% endif %}</p>
+    <label class="field"><span>{% translate "Tagline" %}</span><input type="text" name="s{{ s.pk }}-tagline" value="{{ s.tagline }}"></label>
+    <label class="field"><span>{% translate "Update" %}{% if s.drafted_by_claude %} <span class="badge">{% translate "drafted by Claude" %}</span>{% endif %}</span><textarea name="s{{ s.pk }}-body" rows="{% if s.body %}10{% else %}3{% endif %}">{{ s.body }}</textarea></label>
+    <label class="field"><span>{% translate "Highlight of the quarter (one sentence)" %}</span><input type="text" name="s{{ s.pk }}-highlight" value="{{ s.highlight }}"></label>
+  </fieldset>
+  {% empty %}<p class="muted">{% translate "The fund holds no portfolio company at the quarter end." %}</p>{% endfor %}
+</section>
+{% if can_edit %}<div class="actions sticky-actions"><button class="btn primary" type="submit">{% translate "Save" %}</button> <button class="btn" type="submit" name="download" value="1">⬇ {% translate "Save and download Word" %}</button></div>{% endif %}
+</form>
+{% endblock %}

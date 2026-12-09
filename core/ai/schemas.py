@@ -186,3 +186,12 @@ class CapTableSnapshot(BaseModel):
 class CapTableReading(BaseModel):
     snapshot: CapTableSnapshot | None  # null when the documents do not describe a capitalization
     note: str                          # "" if nothing to add
+
+
+class CompanyUpdateDraft(BaseModel):
+    """A company's paragraph block in the fund's quarterly investor report."""
+
+    tagline: str           # what the company does, one line; "" to keep the existing one
+    paragraphs: list[str]  # the update, 2 to 4 paragraphs
+    highlight: str         # one sentence for the key highlights, starting with the company's short name
+    caveats: str           # what was missing or uncertain in the material; "" if nothing
