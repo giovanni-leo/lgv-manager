@@ -233,7 +233,7 @@ The text of these documents and emails is sent to Anthropic. Calculations (cap t
 - **New fund:** fund menu (top left) › **＋ New fund…**: name, short name (e.g. LGV3), currency, optionally the Word model of the investor report. The fund starts empty.
 - **Who sees which fund:** fund menu › **Funds and access…** › **Edit** › *People who see this fund*. Administrators see every fund; someone without a fund sees a page asking to contact an administrator.
 - **Users and roles:** **Data › Users**. A **viewer** sees and changes nothing; an **editor** adds and changes data and accepts suggestions; an **admin** also manages users and funds. **Reset two-factor authentication** helps a colleague who lost their phone.
-- **Data** holds every table with every field, for what the pages do not show: investments, valuations, figures, share classes and events, exchange rates, Claude jobs and their cost. Every change is logged (who, what, when) in **Data › Log entries**.
+- **Data** holds every table with every field, for what the pages do not show: investments, valuations, figures, share classes and events, exchange rates, Claude jobs and their cost. The **column on the left** stays in place and lists the tables by subject (Pipeline, Companies and people, Capital, Monitoring, Documents, Reports, Claude and email, Settings); type in its box to filter. Click a table: its list opens on the right, with search and filters; click a line to open its form (main fields first, the rest under **More details**); **+** next to a table adds a new line. Every change is logged (who, what, when) in **Settings › Log entries**.
 
 ## 12. Common problems
 

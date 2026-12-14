@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+{% load i18n log %}
+{% block bodyclass %}{{ block.super }} data-home{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div id="content-main" class="data-welcome">
+  <h1>{% translate "Data" %}</h1>
+  <p class="lead">{% translate "Every table of the app, with every field. Choose a table in the column on the left: its list opens here; click a line to open its form." %}</p>
+  <p class="hint">{% translate "Most work is done on the app pages (company, deal, documents). Data is for what they do not show and for corrections. Every change is logged in Settings › Log entries." %}</p>
+  <h2>{% translate "Your latest changes" %}</h2>
+  {% get_admin_log 12 as admin_log for_user user %}
+  {% if admin_log %}<ul class="recent">
+    {% for entry in admin_log %}<li>
+      <span class="when">{{ entry.action_time|date:"Y-m-d H:i" }}</span>
+      <span class="what">{% if entry.is_addition %}{% translate "Added" %}{% elif entry.is_change %}{% translate "Changed" %}{% else %}{% translate "Deleted" %}{% endif %}
+        {% if entry.content_type %}<span class="type">{% filter capfirst %}{{ entry.content_type.name }}{% endfilter %}</span>{% endif %}</span>
+      {% if entry.is_deletion or not entry.get_admin_url %}<span>{{ entry.object_repr }}</span>{% else %}<a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>{% endif %}
+    </li>{% endfor %}</ul>
+  {% else %}<p class="hint">{% translate "Nothing yet." %}</p>{% endif %}
+</div>
+{% endblock %}
+{% block sidebar %}{% endblock %}

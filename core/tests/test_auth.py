@@ -183,9 +183,15 @@ class MinimalInterfaceTests(TestCase):
 
     def test_menu_starts_with_daily_records(self):
         html = self.client.get("/admin/").content.decode()
-        positions = [html.index(f"/admin/{path}/") for path in
-                     ["core/company", "core/deal", "core/investment", "core/fxrate", "auth/user"]]
+        sidebar = html.split('id="nav-sidebar"')[1]                      # the fixed column of tables, by subject
+        positions = [sidebar.index(f"/admin/{path}/") for path in
+                     ["core/deal", "core/company", "core/investment", "core/document", "core/fxrate", "auth/user"]]
         self.assertEqual(positions, sorted(positions))
+        for group in ["Pipeline", "Companies and people", "Capital", "Monitoring", "Settings"]:
+            self.assertIn(f'<span class="section">{group}</span>', sidebar)
+        page = self.client.get("/admin/core/company/").content.decode()     # also next to every list
+        self.assertIn('id="nav-sidebar"', page)
+        self.assertIn('class="model-company current-model"', page)
 
 
 class SingleFundTests(TestCase):
