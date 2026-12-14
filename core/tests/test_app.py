@@ -371,3 +371,39 @@ class CompanyOverviewTests(TestCase):
         nav = html.split("<nav>")[1].split("</nav>")[0]
         self.assertIn('href="/pipeline/" aria-current="page"', nav)
         self.assertNotIn('href="/portfolio/" aria-current="page"', nav)
+
+
+class HomeTodoTests(TestCase):
+    def setUp(self):
+        from core.tests import factories as fx
+
+        self.fund = fx.entity()
+        self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        verified_client(self.client, self.user)
+
+    def test_one_list_ordered_by_urgency(self):
+        from core.models import CompanyMetric
+
+        today = timezone.localdate()
+        late = Deal.objects.create(company=Company.objects.create(name="LateCo"), round_name="Seed",
+                                   next_step="Send the IC memo", next_step_due=today - timedelta(days=2))
+        Deal.objects.create(company=Company.objects.create(name="SoonCo"), round_name="A", deadline=today + timedelta(days=5))
+        Deal.objects.create(company=Company.objects.create(name="FarCo"), round_name="B", deadline=today + timedelta(days=60))
+        poor = Company.objects.create(name="PoorCo", status="portfolio")
+        CompanyMetric.objects.create(company=poor, as_of=today, cash=Decimal(300000), monthly_burn=Decimal(100000))
+        page = self.client.get("/")
+        html = page.content.decode()
+        todo = html.split('id="todo-card"')[1].split("</section>")[0]
+        self.assertIn("LateCo", todo)
+        self.assertIn("Overdue", todo)
+        self.assertIn("SoonCo", todo)
+        self.assertNotIn("FarCo", todo)                                  # beyond two weeks
+        self.assertIn("Runway 3.0 months", todo)
+        self.assertLess(todo.index("LateCo"), todo.index("Runway 3.0"))       # overdue, then alerts, then soon
+        self.assertLess(todo.index("Runway 3.0"), todo.index("SoonCo"))
+        self.assertIn("report missing", todo)                               # PoorCo's quarterly report
+        self.assertIn(f"/deals/{late.pk}/", todo)
+        self.assertContains(page, '<dl class="kpis">')
+        self.assertIn("Coming up", html)
+        nav = html.split("<nav>")[1].split("</nav>")[0]
+        self.assertNotIn('href="/inbox/" ', nav.split('class="user-menu"')[0])    # Inbox is in the user menu only

@@ -24,7 +24,7 @@ class ManualAndMenuTests(TestCase):
         self.assertContains(page, '<h2 id="1-first-login">1. First login</h2>', html=True)
         self.assertContains(page, "<table>")                                    # markdown tables rendered
         self.assertContains(page, 'href="#4-working-on-a-deal"')               # table of contents
-        self.assertContains(page, '<a href="/manual/" aria-current="page">Manual</a>', html=True)
+        self.assertContains(page, '<a href="/manual/">Manual</a>', html=True)            # in the user menu
 
     def test_menu_links_to_manual(self):
         verified_client(self.client, self.viewer)
@@ -41,7 +41,7 @@ class ManualAndMenuTests(TestCase):
         for url in ["/admin/", "/admin/core/company/"]:
             page = self.client.get(url)
             self.assertContains(page, 'class="topbar"')
-            self.assertContains(page, '<a href="/admin/" aria-current="page">Data</a>', html=True)
+            self.assertContains(page, '<a href="/admin/">Data</a>', html=True)           # in the user menu
             self.assertContains(page, '<a href="/manual/">Manual</a>', html=True)
             self.assertNotContains(page, "View site")
             self.assertNotContains(page, "Welcome,")

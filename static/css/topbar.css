@@ -20,3 +20,4 @@
 .topbar .fund-select select:disabled { cursor: default; opacity: 1; }
 .topbar .fund-manage { color: #5b6475; font-size: .95rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.user-menu > summary::before { content: none !important; }

@@ -378,52 +378,26 @@ def _named(warnings):
 
 
 def home(request):
+    from .services import home as h
+
     today = timezone.localdate()
-    soon = today + timedelta(days=14)
-    can_deals = request.user.has_perm("core.view_deal")
-    can_companies = request.user.has_perm("core.view_company")
     fund = active_fund(request)
-    company_ids = set(fund_company_ids(fund)) if fund else None
-    deadlines = []
-    if can_deals:
-        open_deals = Deal.objects.filter(stage__in=OPEN_STAGES).select_related("company", "fund")
-        if fund:                                  # the fund's deals and the new ones that have no fund yet
-            open_deals = open_deals.filter(Q(fund=fund) | Q(fund__isnull=True))
-        for d in open_deals:
-            for label, when in (("Round deadline", d.deadline), ("Next step", d.next_step_due)):
-                if when and when <= soon:
-                    deadlines.append({"deal": d, "label": label, "date": when,
-                                      "text": d.next_step if label == "Next step" else d.round_name})
-        deadlines.sort(key=lambda x: x["date"])
-    alerts, assemblies = [], []
-    if can_companies:
-        portfolio_companies = Company.objects.filter(status="portfolio")
-        if fund:
-            portfolio_companies = portfolio_companies.filter(pk__in=company_ids)
-        for c in portfolio_companies:
-            r = runway(c)
-            if r and r.level in ("warning", "critical"):
-                alerts.append({"company": c, "runway": r})
-        meetings = Interaction.objects.filter(kind__in=["general_assembly", "board", "meeting"],
-                                              occurred_on__gte=today).select_related("company")
-        assemblies = (meetings.filter(company_id__in=company_ids) if fund else meetings).order_by("occurred_on")[:10]
-    rounds = FundingRound.objects.filter(announced_on__isnull=False).exclude(company__status__in=["archived"])
-    recent = Interaction.objects.filter(occurred_on__lte=today)
-    warnings = _named(consistency_warnings()) if can_companies else []
-    if fund:
-        rounds, recent = rounds.filter(company_id__in=company_ids), recent.filter(company_id__in=company_ids)
-        warnings = [w for w in warnings if w["company_id"] in company_ids]
-    report_tasks, reports_missing = [], 0
-    if can_companies:
-        statuses = portfolio_report_statuses(today, company_ids)
-        report_tasks = [r for r in statuses if r.needs_action]
-        reports_missing = sum(1 for r in statuses if r.state == "overdue")
+    can_companies = request.user.has_perm("core.view_company")
+    items = h.todos(request.user, fund, today)
+    kinds = [("deal", "Deals"), ("report", "Reports"), ("claude", "Claude"), ("alert", "Alerts"), ("inbox", "Inbox")]
+    rounds = FundingRound.objects.filter(announced_on__isnull=False).exclude(company__status__in=["archived",
+                                                                                                    "prospect"])
     return render(request, "core/home.html", {
-        "report_tasks": report_tasks, "reports_missing": reports_missing,
-        "deadlines": deadlines, "alerts": alerts, "assemblies": assemblies, "warnings": warnings,
+        "todos": items, "today": today,
+        "todo_kinds": [(k, label, sum(1 for t in items if t.kind == k)) for k, label in kinds],
+        "figures": h.key_figures(fund, today) if can_companies else None,
+        "coming": h.coming_up(today) if can_companies else [],
+        "funnel": h.funnel() if request.user.has_perm("core.view_deal") else [],
         "recent_rounds": rounds.select_related("company").prefetch_related("investors__co_investor")
-        .order_by("-announced_on", "-id")[:8] if can_companies else [],
-        "recent": recent.select_related("company", "deal").order_by("-occurred_on", "-id")[:8]
-        if can_companies else [],
+        .order_by("-announced_on", "-id")[:6] if can_companies else [],
+        "recent": Interaction.objects.filter(occurred_on__lte=today).select_related("company", "deal")
+        .order_by("-occurred_on", "-id")[:8] if can_companies else [],
         "fund": fund,
     })
+
+

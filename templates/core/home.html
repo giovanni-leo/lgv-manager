@@ -1,77 +1,86 @@
 {% extends "base.html" %}{% load i18n vc %}
 {% block content %}
-<div class="page-head"><h1>{% translate "Home" %}</h1>
-  {% if perms.core.add_deal %}<a class="btn primary" href="{% url 'deal_new' %}">{% translate "New deal" %}</a>{% endif %}</div>
-<div class="grid masonry">
-  <section class="card">
-    <header><h2>{% translate "Deadlines, next 14 days" %}</h2></header>
-    <ul class="docs">
-      {% for x in deadlines %}
-      <li class="{{ x.date|due_class }}"><a href="{% url 'deal_detail' x.deal.pk %}"><strong>{{ x.deal.company.name }}</strong></a>
-        · {% translate x.label %}{% if x.text %}: {{ x.text|truncatechars:60 }}{% endif %}
-        <span class="muted">{{ x.date|date:"m-d" }} · {{ x.date|days_left }}</span></li>
-      {% empty %}<li class="muted">{% translate "Nothing due." %}</li>{% endfor %}
-    </ul>
-  </section>
-  {% if perms.core.view_company %}
-  <section class="card">
-    <header><h2>{% translate "Company reports" %}</h2><a class="btn small subtle" href="{% url 'reports' %}">{% translate "All" %}</a></header>
-    <ul class="docs">
-      {% for st in report_tasks %}
-      <li><a href="{% url 'report_request' st.company.pk %}"><strong>{{ st.company.name }}</strong></a> · {{ st.label }}
-        <span class="badge rp-{{ st.state }}">{% translate st.state_label %}</span> <span class="muted">{% translate "due" %} {{ st.due_on|date:"Y-m-d" }}</span></li>
-      {% empty %}<li class="muted">{% translate "No report to request." %}</li>{% endfor %}
-    </ul>
-    {% if reports_missing %}<p class="muted small">{% blocktranslate count n=reports_missing %}{{ n }} company report past the deadline in total.{% plural %}{{ n }} company reports past the deadline in total.{% endblocktranslate %}</p>{% endif %}
-  </section>
-  {% endif %}
-  <section class="card">
-    <header><h2>{% translate "Runway alerts" %}</h2></header>
-    <ul class="docs">
-      {% for a in alerts %}
-      <li class="runway-{{ a.runway.level }}"><a href="{% url 'company_detail' a.company.pk %}"><strong>{{ a.company.name }}</strong></a>
-        · {{ a.runway.months }} {% translate "months" %} <span class="muted">({% translate "figures of" %} {{ a.runway.metric.as_of|date:"Y-m" }})</span></li>
-      {% empty %}<li class="muted">{% translate "No company below 12 months of runway." %}</li>{% endfor %}
-    </ul>
-  </section>
-  <section class="card">
-    <header><h2>{% translate "Upcoming assemblies and meetings" %}</h2></header>
-    <ul class="docs">
-      {% for i in assemblies %}
-      <li><a href="{% url 'company_detail' i.company_id %}"><strong>{{ i.company.name }}</strong></a> · {{ i.occurred_on|date:"Y-m-d" }}
-        <span class="muted">{{ i.get_kind_display }} · {{ i.occurred_on|days_left }}</span>{% if i.summary %}<br><small class="muted">{{ i.summary }}</small>{% endif %}</li>
-      {% empty %}<li class="muted">{% translate "None scheduled." %}</li>{% endfor %}
-    </ul>
-  </section>
-  <section class="card">
-    <header><h2>{% translate "Recent financing rounds" %}</h2></header>
-    <ul class="docs">
-      {% for r in recent_rounds %}
-      <li><a href="{% url 'company_detail' r.company_id %}"><strong>{{ r.company.name }}</strong></a> · {{ r.round_name }}{% if r.amount %} · {{ r.amount|money:r.currency }}{% endif %}
-        <span class="muted">{{ r.announced_on|date:"Y-m" }}{% if r.post_money %} · {% translate "post-money" %} {{ r.post_money|money:r.currency }}{% endif %}{% with leads=r.leads %}{% if leads %} · {% translate "lead" %}: {% for i in leads %}{{ i.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% endwith %}</span></li>
-      {% empty %}<li class="muted">{% translate "No rounds recorded yet. They appear here as you accept them from web searches or add them to a company." %}</li>{% endfor %}
-    </ul>
-  </section>
-  {% if warnings %}
-  <section class="card">
-    <header><h2>{% translate "Cap table checks" %}</h2></header>
-    <ul class="docs">
-      {% for w in warnings %}
-      <li><a href="{% url 'company_detail' w.company_id %}">{{ w.company_name }} – {{ w.share_class }}</a>:
-        {% if w.inconsistent %}{% translate "my shares exceed the shares outstanding" %}{% endif %}{% if w.inconsistent and w.missing_issuance %}; {% endif %}{% if w.missing_issuance %}{% translate "issuance events are missing" %}{% endif %}{% if w.negative_position %}{% if w.inconsistent or w.missing_issuance %}; {% endif %}{% translate "more shares sold than held" %}{% endif %}</li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-  <section class="card">
-    <header><h2>{% translate "Recent activity" %}</h2></header>
-    <ol class="timeline">
-      {% for i in recent %}
-      <li><time>{{ i.occurred_on|date:"m-d" }}</time> <span class="badge ev-{{ i.kind }}">{{ i.get_kind_display }}</span>
-        {% if i.deal_id %}<a href="{% url 'deal_detail' i.deal_id %}">{% elif i.company_id %}<a href="{% url 'company_detail' i.company_id %}">{% endif %}{{ i.company.name|default:"" }}{% if i.deal_id or i.company_id %}</a>{% endif %}
-        – {{ i.summary|truncatechars:80 }}</li>
-      {% empty %}<li class="muted">{% translate "Nothing recorded yet." %}</li>{% endfor %}
-    </ol>
-  </section>
+<div class="page-head">
+  <div class="title-block"><h1>{% translate "Home" %}</h1>
+    <div class="meta-line small muted">{% if fund %}{{ fund.name }} · {% endif %}{{ today|date:"l Y-m-d" }}</div></div>
+  <div class="head-actions">
+    {% if perms.core.add_document %}<a class="btn" href="{% url 'documents' %}">{% translate "Documents" %}</a>{% endif %}
+    {% if perms.core.add_deal %}<a class="btn primary" href="{% url 'deal_new' %}">＋ {% translate "New deal" %}</a>{% endif %}
+  </div>
 </div>
+
+{% if figures %}{% with t=figures.totals %}
+<dl class="kpis">
+  <div class="kpi"><dt>{% translate "Invested" %}</dt><dd>{{ t.invested_chf|money:figures.ccy }}<small>{% blocktranslate count n=figures.companies %}{{ n }} company{% plural %}{{ n }} companies{% endblocktranslate %}</small></dd></div>
+  <div class="kpi"><dt>{% translate "Value today" %}</dt><dd>{{ t.value_chf|money:figures.ccy }}<small>{% if t.realized_chf %}{% translate "realised" %} {{ t.realized_chf|money:figures.ccy }}{% else %}{% translate "latest valuations" %}{% endif %}</small></dd></div>
+  <div class="kpi"><dt>{% translate "Multiple" %} · IRR</dt><dd>{{ t.moic|multiple }}{% if t.irr is not None %} · {{ t.irr|ratio_pct }}{% endif %}<small>&nbsp;</small></dd></div>
+  <div class="kpi"><dt>{% translate "Pipeline" %}</dt><dd><a class="plain" href="{% url 'pipeline' %}">{% blocktranslate count n=figures.deals %}{{ n }} deal{% plural %}{{ n }} deals{% endblocktranslate %}</a><small>{% blocktranslate with n=figures.late_deals %}{{ n }} in due diligence or term sheet{% endblocktranslate %}</small></dd></div>
+  <div class="kpi"><dt>{% translate "Reports" %} {{ figures.reports_label }}</dt><dd><a class="plain" href="{% url 'reports' %}">{{ figures.reports_received }} / {{ figures.reports_total }}</a><small>{% translate "received" %}{% if figures.reports_missing %} · {{ figures.reports_missing }} {% translate "missing" %}{% endif %}</small></dd></div>
+  <div class="kpi{% if figures.low_runway %} runway-warning{% endif %}"><dt>{% translate "Runway alerts" %}</dt><dd>{{ figures.low_runway }}<small>{% translate "below 12 months" %}</small></dd></div>
+</dl>
+{% endwith %}{% endif %}
+
+<div class="split">
+  <div class="split-main">
+    <section class="card" id="todo-card">
+      <header><h2>{% translate "To do" %}</h2><span class="muted small">{% blocktranslate count n=todos|length %}{{ n }} open{% plural %}{{ n }} open{% endblocktranslate %}</span></header>
+      {% if todos %}
+      <nav class="chips"><a href="#" data-kind="" class="on">{% translate "All" %} {{ todos|length }}</a>
+        {% for k, label, n in todo_kinds %}{% if n %}<a href="#" data-kind="{{ k }}">{% translate label %} {{ n }}</a>{% endif %}{% endfor %}</nav>
+      <ul class="todo-list scroll-tall">
+        {% for t in todos %}
+        <li class="todo {{ t.css }}" data-kind="{{ t.kind }}">
+          <span class="when">{% if t.kind == "alert" %}—{% elif t.when %}{% if t.css == "overdue" %}{% blocktranslate count n=t.days_late %}Overdue · {{ n }} day{% plural %}Overdue · {{ n }} days{% endblocktranslate %}{% else %}{{ t.when|days_left }}{% endif %}{% else %}—{% endif %}</span>
+          <span class="badge t-{{ t.kind }}">{% if t.kind == "deal" %}{% translate "Deal" %}{% elif t.kind == "report" %}{% translate "Report" %}{% elif t.kind == "claude" %}Claude{% elif t.kind == "alert" %}{% translate "Alert" %}{% else %}{% translate "Inbox" %}{% endif %}</span>
+          <span class="what"><strong>{{ t.title }}</strong><small>{{ t.detail }}</small></span>
+          <a class="btn small{% if t.css == 'overdue' %} primary{% endif %}" href="{{ t.url }}">{% translate t.action %}</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">{% translate "Nothing to do: no deadline in the next two weeks, no report to request, no suggestion to review." %}</p>{% endif %}
+    </section>
+
+    {% if recent %}<section class="card">
+      <header><h2>{% translate "Recent activity" %}</h2></header>
+      <ul class="mini scroll-mid">{% for i in recent %}
+        <li><small class="muted">{{ i.occurred_on|date:"m-d" }}</small> <span class="badge ev-{{ i.kind }}">{{ i.get_kind_display }}</span>
+          {% if i.deal_id %}<a href="{% url 'deal_detail' i.deal_id %}">{% elif i.company_id %}<a href="{% url 'company_detail' i.company_id %}">{% endif %}<strong>{{ i.company.name|default:"" }}</strong>{% if i.deal_id or i.company_id %}</a>{% endif %}
+          – {{ i.summary|truncatechars:110 }}</li>{% endfor %}</ul>
+    </section>{% endif %}
+  </div>
+
+  <aside class="split-side">
+    {% if perms.core.view_company %}<section class="card">
+      <header><h2>{% translate "Coming up" %}</h2><span class="muted small">{% translate "next 30 days" %}</span></header>
+      <ul class="cal scroll-mid">{% for c in coming %}
+        <li><span class="d">{{ c.date|date:"d" }}<small>{{ c.date|date:"M"|upper }}</small></span>
+          <span>{% if c.url %}<a class="plain" href="{{ c.url }}">{% endif %}<strong>{{ c.title }}</strong>{% if c.url %}</a>{% endif %} {{ c.text }}{% if c.note %}<br><small class="muted">{{ c.note|truncatechars:70 }}</small>{% endif %}</span></li>
+      {% empty %}<li class="muted">{% translate "Nothing in the next 30 days." %}</li>{% endfor %}</ul>
+    </section>{% endif %}
+
+    {% if funnel %}<section class="card">
+      <header><h2>{% translate "Pipeline" %}</h2><a class="btn small subtle" href="{% url 'pipeline' %}">{% translate "Open" %} →</a></header>
+      <div class="funnel">{% for r in funnel %}
+        <a href="{% url 'pipeline' %}">{{ r.stage.label }}<span class="bar"><i style="width: {{ r.pct }}%"></i></span><span class="num">{{ r.count }}</span></a>{% endfor %}</div>
+    </section>{% endif %}
+
+    {% if recent_rounds %}<section class="card">
+      <header><h2>{% translate "Recent financing rounds" %}</h2></header>
+      <ul class="mini">{% for r in recent_rounds %}
+        <li><a class="plain" href="{% url 'company_detail' r.company_id %}"><strong>{{ r.company.name }}</strong></a> {{ r.round_name }}{% if r.amount %} · {{ r.amount|money:r.currency }}{% endif %}
+          <small class="muted">{{ r.announced_on|date:"Y-m" }}{% with leads=r.leads %}{% if leads %} · {% translate "lead" %} {{ leads.0.name }}{% endif %}{% endwith %}</small></li>{% endfor %}</ul>
+    </section>{% endif %}
+  </aside>
+</div>
+<script>
+document.querySelectorAll("#todo-card .chips a").forEach(function (chip) {
+  chip.addEventListener("click", function (e) {
+    e.preventDefault();
+    document.querySelectorAll("#todo-card .chips a").forEach((c) => c.classList.toggle("on", c === chip));
+    document.querySelectorAll("#todo-card .todo").forEach((li) => {
+      li.hidden = chip.dataset.kind !== "" && li.dataset.kind !== chip.dataset.kind;
+    });
+  });
+});
+</script>
 {% endblock %}

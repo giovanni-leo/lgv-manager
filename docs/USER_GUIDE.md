@@ -23,18 +23,26 @@ From then on you need your user name, password and the current code. If you chan
 
 ## 2. Finding your way
 
-The menu at the top right is the same on every page.
+At the top left: the app name and the **fund** you are working in (a drop-down; administrators also find *New fund* and *Funds and access* there). At the top right, the menu:
 
 | Menu | What you find there |
 | --- | --- |
-| **Home** | What needs attention: deadlines in the next 14 days (overdue in red), runway alerts, upcoming general assemblies, recent financing rounds, recent activity |
+| **Home** | The fund's key figures, and **To do**: one list, most urgent first, of what needs attention, each with a button that opens it. Beside it: what is coming up in the next 30 days, the pipeline by stage, recent financing rounds |
 | **Pipeline** | All deals in columns by stage, from Sourced to Invested; On hold and Passed are folded below |
 | **Portfolio** | Our portfolio companies with stake, invested amount, value, multiple, IRR, runway, last report and next general assembly, with totals |
-| **Documents** | Every document of every company: search inside the files, filter by company, category, folder and year |
-| **Inbox** | Emails sent to the app and what was done with them; upload of saved emails |
-| **Data** | Every table with every field, for rare cases and corrections |
-| **Manual** | This guide |
-| **Security** | Your two-factor authentication and backup tokens |
+| **Reports** | The periodic reports of the companies, and the quarterly investor report of the fund |
+| **Documents** | Every document of the fund, by company and tag, readable on the right, with search and questions to Claude |
+| **Your name** | Inbox (emails sent to the app), Data (administrators: every table with every field), Manual (this guide), Security (two-factor authentication), Log out |
+
+**To do** on Home gathers, ordered by urgency (overdue in red, the next 7 days in orange):
+
+- **Deals**: next steps and round deadlines in the next 14 days, and those already past;
+- **Reports**: company reports to request, to chase or missing;
+- **Claude**: suggestions to review, one line per company or deal;
+- **Alerts**: a runway below 6 months, a cap table check that fails;
+- **Inbox**: emails Claude could not attribute to a company (and, for administrators, emails sent without the fund in the address).
+
+Lines disappear by themselves when the matter is settled (report received, suggestion decided, deal moved on). The chips above the list show one kind only.
 
 Dates are always written **YYYY-MM-DD** (for example 2026-11-20), in the pages and when you type them.
 

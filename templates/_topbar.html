@@ -28,12 +28,17 @@
     {% if perms.core.view_company %}<a href="{{ portfolio_url }}" {% if request.path == portfolio_url or nav_section == "portfolio" %}aria-current="page"{% endif %}>{% translate "Portfolio" %}</a>{% endif %}
     {% if perms.core.view_company %}{% url 'reports' as reports_url %}<a href="{{ reports_url }}" {% if request.path == reports_url or nav_section == "reports" %}aria-current="page"{% endif %}>{% translate "Reports" %}</a>{% endif %}
     {% if perms.core.view_document %}{% url 'documents' as documents_url %}<a href="{{ documents_url }}" {% if request.path == documents_url %}aria-current="page"{% endif %}>{% translate "Documents" %}</a>{% endif %}
-    {% if perms.core.view_inboundemail %}{% url 'inbox' as inbox_url %}<a href="{{ inbox_url }}" {% if request.path == inbox_url %}aria-current="page"{% endif %}>{% translate "Inbox" %}</a>{% endif %}
-    <a href="{% url 'admin:index' %}" {% if request.path|slice:":7" == "/admin/" %}aria-current="page"{% endif %}>{% translate "Data" %}</a>
-    {% if USER_MANUAL_URL %}<a href="{{ USER_MANUAL_URL }}" target="_blank" rel="noopener">{% translate "Manual" %}</a>
-    {% else %}<a href="{{ manual_url }}" {% if request.path == manual_url %}aria-current="page"{% endif %}>{% translate "Manual" %}</a>{% endif %}
-    <a href="{% url 'two_factor:profile' %}" {% if request.path|slice:":21" == "/account/two_factor/" %}aria-current="page"{% endif %}>{% translate "Security" %}</a>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">{% translate "Log out" %}</button></form>
+    <details class="user-menu">
+      <summary>{{ user.get_full_name|default:user.username }} ▾</summary>
+      <div class="menu-list">
+        {% if perms.core.view_inboundemail %}<a href="{% url 'inbox' %}">{% translate "Inbox" %}</a>{% endif %}
+        {% if user.is_superuser %}<a href="{% url 'admin:index' %}">{% translate "Data" %}</a>{% endif %}
+        {% if USER_MANUAL_URL %}<a href="{{ USER_MANUAL_URL }}" target="_blank" rel="noopener">{% translate "Manual" %}</a>
+        {% else %}<a href="{% url 'manual' %}">{% translate "Manual" %}</a>{% endif %}
+        <a href="{% url 'two_factor:profile' %}">{% translate "Security" %}</a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">{% translate "Log out" %}</button></form>
+      </div>
+    </details>
   </nav>
   {% endif %}
 </header>

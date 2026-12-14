@@ -741,9 +741,13 @@ class EmailEventsAndFiguresTests(TestCase):
             decide(s, self.user, accept=True)
 
     def test_home_lists_upcoming_board_and_assemblies(self):
-        Interaction.objects.create(company=self.company, kind="board", occurred_on=date(2099, 3, 4),
+        from datetime import timedelta as _td
+
+        from django.utils import timezone as _tz
+
+        Interaction.objects.create(company=self.company, kind="board", occurred_on=_tz.localdate() + _td(days=10),
                                    summary="Board meeting – 10:00, Zurich")
         verified_client(self.client, self.user)
         page = self.client.get("/")
-        self.assertContains(page, "Upcoming assemblies and meetings")
+        self.assertContains(page, "Coming up")
         self.assertContains(page, "Board meeting – 10:00, Zurich")
