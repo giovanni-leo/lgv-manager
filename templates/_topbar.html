@@ -1,5 +1,19 @@
 {% load i18n %}<header class="topbar">
-  <a class="brand" href="{% url 'home' %}">{{ SITE_NAME }}</a>
+  <div class="topbar-left">
+    <a class="brand" href="{% url 'home' %}">{{ SITE_NAME }}</a>
+    {% if user.is_authenticated and user.is_verified %}
+      {% if active_fund %}
+      <form class="fund-select" method="post" action="{% url 'fund_select' %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="sr-only" for="fund-picker">{% translate "Fund" %}</label>
+        <select id="fund-picker" name="fund" onchange="this.form.submit()" title="{{ active_fund.name }}" {% if funds|length < 2 %}disabled{% endif %}>
+          {% for f in funds %}<option value="{{ f.pk }}" {% if f.pk == active_fund.pk %}selected{% endif %}>{{ f.label }} · {{ f.base_currency }}</option>{% endfor %}
+        </select><noscript><button type="submit">OK</button></noscript>
+      </form>
+      {% endif %}
+      {% if user.is_superuser %}<a class="fund-manage" href="{% url 'fund_list' %}" title="{% translate 'Funds: create one, choose who sees each' %}">{% if active_fund %}⚙{% else %}{% translate "Create the first fund" %}{% endif %}</a>{% endif %}
+    {% endif %}
+  </div>
 
   {% if user.is_authenticated and user.is_verified %}
   <nav>

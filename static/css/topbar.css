@@ -1,7 +1,7 @@
 /* Top bar shared by the app pages and the Data section (Django admin). Colours are literal so the admin's own
    variables cannot change it. */
 .topbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between;
-  padding: .7rem 1rem; background: #fff; border-bottom: 1px solid #e3e6eb; position: sticky; top: 0; z-index: 50;
+  padding: .45rem 1.5rem; background: #fff; border-bottom: 1px solid #e3e6eb; position: sticky; top: 0; z-index: 50;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .topbar nav { display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: center; }
 .topbar form { margin: 0; }
@@ -12,11 +12,11 @@
 .app-version { text-align: center; color: #8a92a0; font: 12px/1.4 system-ui, sans-serif; padding: 1.5rem 1rem 1rem; }
 .topbar .brand, .topbar .brand:link, .topbar .brand:visited { font-weight: 700; color: #0b6e4f; }
 .topbar .fund-select select { font: inherit; padding: .15rem .4rem; border: 1px solid #c7ccd4; border-radius: 6px; background: #fff; color: #1d2433; }
-.fund-bar { background: #f5f6f8; border-bottom: 1px solid #e3e6eb; padding: .35rem 1rem; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; position: sticky; top: 3.4rem; z-index: 40; }
-.fund-bar form { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: 0; }
-.fund-bar-label { color: #5b6475; margin-right: .2rem; }
-.fund-bar .pill { font: inherit; padding: .25rem .8rem; border-radius: 999px; border: 1px solid #c7ccd4; background: #fff; color: #1d2433; cursor: pointer; }
-.fund-bar .pill small { color: #5b6475; font-size: .75rem; }
-.fund-bar .pill.on { background: #0b6e4f; border-color: #0b6e4f; color: #fff; font-weight: 600; }
-.fund-bar .pill.on small { color: #d6efe5; }
-.fund-bar .pill-all { margin-left: auto; border-style: dashed; }
+.topbar-left { display: flex; align-items: center; gap: .9rem; }
+.topbar .fund-select select { font: inherit; font-weight: 600; padding: .3rem 2rem .3rem .7rem; border: 1px solid #0b6e4f;
+  border-radius: 999px; background: #e6f2ee; color: #0b6e4f; cursor: pointer; max-width: 22rem; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #0b6e4f 50%), linear-gradient(135deg, #0b6e4f 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+.topbar .fund-select select:disabled { cursor: default; opacity: 1; }
+.topbar .fund-manage { color: #5b6475; font-size: .95rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

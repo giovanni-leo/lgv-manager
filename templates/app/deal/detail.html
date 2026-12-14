@@ -6,7 +6,7 @@
     <p class="crumbs"><a href="{% url 'pipeline' %}">{% translate "Pipeline" %}</a> ›
       <a href="{% url 'company_detail' company.pk %}">{{ company.name }}</a></p>
     <h1>{{ company.name }}{% if deal.round_name %} <span class="muted">{{ deal.round_name }}</span>{% endif %}</h1>
-    <p class="muted">{{ company.sector|default:"" }}{% if company.sector and company.city %} · {% endif %}{{ company.city|default:"" }}</p>
+    <div class="meta-line small muted">{{ company.sector|default:"" }}{% if company.sector and company.city %} · {% endif %}{{ company.city|default:"" }}</div>
   </div>
   <form class="stage-picker" hx-post="{% url 'deal_stage' deal.pk %}" hx-trigger="change">
     <label><span>{% translate "Stage" %}</span>
@@ -27,16 +27,20 @@
 
 {% if pending %}<p class="notice"><a href="#suggestions-card">{% blocktranslate count n=pending|length %}{{ n }} suggestion from Claude to review{% plural %}{{ n }} suggestions from Claude to review{% endblocktranslate %} ↓</a></p>{% endif %}
 
-<div class="grid">
-  {% include "app/deal/_round.html" %}
-  {% include "app/deal/_company.html" %}
-  {% include "app/deal/_next.html" %}
-  {% include "app/deal/_participants.html" %}
-  {% include "app/_funding_rounds.html" %}
-  {% include "app/_contacts_card.html" %}
-  {% include "app/_events.html" %}
-  {% include "app/_documents_card.html" %}
-  {% include "app/deal/_details.html" %}
-  {% include "app/_suggestions.html" %}
+<div class="split">
+  <div class="split-main">
+    {% include "app/deal/_round.html" %}
+    {% include "app/deal/_participants.html" %}
+    {% include "app/_funding_rounds.html" %}
+    {% include "app/_events.html" %}
+    {% include "app/_documents_card.html" %}
+    {% include "app/_suggestions.html" %}
+  </div>
+  <aside class="split-side">
+    {% include "app/deal/_next.html" %}
+    {% include "app/deal/_company.html" %}
+    {% include "app/_contacts_card.html" %}
+    {% include "app/deal/_details.html" %}
+  </aside>
 </div>
 {% endblock %}
