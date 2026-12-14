@@ -40,6 +40,12 @@ def build_info():
     return info
 
 
+def version_number():
+    """'v1.0.151', the short form shown next to the app name."""
+    info = build_info()
+    return f"v{info['release']}" + (f".{info['count']}" if info["count"] else "")
+
+
 def version_string():
     """'v1.0.151 (b9a1d70, 2026-11-21)', or just 'v1.0' when the build is unknown."""
     info = build_info()

@@ -288,7 +288,10 @@ class AppNameTests(TestCase):
     def test_the_top_bar_names_the_app_not_a_fund(self):
         verified_client(self.client, User.objects.create_superuser("g", "g@example.com", "a-long-test-password"))
         page = self.client.get("/")
-        self.assertContains(page, '<a class="brand" href="/">VC Manager</a>', html=True)
+        self.assertContains(page, '<a class="brand" href="/">VC Manager<span class="brand-version"')
+        from core.version import version_number
+
+        self.assertContains(page, f">{version_number()}</span></a>")                 # the version, next to the name
         self.assertContains(page, "<title>VC Manager</title>")
 
 

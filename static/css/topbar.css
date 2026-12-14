@@ -21,3 +21,4 @@
 .topbar .fund-manage { color: #5b6475; font-size: .95rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .user-menu > summary::before { content: none !important; }
+.topbar .brand-version { margin-left: .4rem; font-size: .72rem; font-weight: 400; color: #8a92a0; }
