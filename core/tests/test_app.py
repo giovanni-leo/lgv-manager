@@ -214,8 +214,14 @@ class PageTests(TestCase):
 
     def test_stage_change_is_logged_and_invested_moves_company_to_portfolio(self):
         response = self.client.post(f"/deals/{self.deal.pk}/stage/", {"stage": "invested"})
-        self.assertEqual(response["HX-Refresh"], "true")
+        url = f"/deals/{self.deal.pk}/to-portfolio/"
+        self.assertEqual(response["HX-Redirect"], url)                   # first: where does the round go?
+        self.assertContains(self.client.get(url), "New portfolio company")
+        response = self.client.post(url, {"mode": "new"})
+        self.assertRedirects(response, f"/companies/{self.co.pk}/rounds/new/?deal={self.deal.pk}",
+                             fetch_redirect_response=False)
         self.deal.refresh_from_db()
+        self.assertEqual(self.deal.portfolio_company, self.co)
         self.co.refresh_from_db()
         self.assertEqual(self.deal.closed_on, timezone.localdate())
         self.assertEqual(self.co.status, "portfolio")

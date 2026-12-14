@@ -41,6 +41,10 @@ class Deal(models.Model):
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="deals",
                                 verbose_name=_("company"))
+    portfolio_company = models.ForeignKey(
+        Company, on_delete=models.SET_NULL, null=True, blank=True, related_name="portfolio_deals",
+        verbose_name=_("portfolio company"),
+        help_text=_("The company in the portfolio this round went to (or will go to, for a follow-on)."))
     stage = models.TextField(_("stage"), choices=DealStage.choices,
                              default=DealStage.SOURCED, db_default=DealStage.SOURCED)
     fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True, editable=False,

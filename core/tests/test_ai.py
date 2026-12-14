@@ -334,9 +334,11 @@ class EmailTests(TestCase):
     def test_email_creates_deal_documents_and_suggestions(self):
         inbound = self.process(make_eml())
         self.assertEqual(inbound.status, "done")
-        self.assertEqual(inbound.company, self.company)               # "CardioSense" matched "CardioSense SA"
         deal = inbound.deal
-        self.assertEqual(deal.company, self.company)
+        # "CardioSense" matched "CardioSense SA", a portfolio company: the round is a deal on its pipeline twin.
+        self.assertEqual((deal.portfolio_company, deal.company.name, deal.company.status),
+                         (self.company, "CardioSense SA", "prospect"))
+        self.assertEqual(inbound.company, deal.company)
         self.assertEqual(deal.stage, "sourced")
         doc = Document.objects.get()
         self.assertEqual((doc.category, doc.title, doc.deal), ("pitch_deck", "CardioSense Series C deck", deal))
@@ -680,7 +682,9 @@ class EmailEventsAndFiguresTests(TestCase):
         mail.ingest_raw(make_eml())
         with mock.patch.object(claude, "extract_email", return_value=(email_result("CardioSense"), claude.Usage(), [])):
             jobs.run_job(jobs.claim_next_job())
-        self.assertEqual(Deal.objects.get().company, self.company)
+        deal = Deal.objects.get()
+        self.assertEqual((deal.portfolio_company, deal.company.status), (self.company, "prospect"))
+        self.assertFalse(self.company.deals.exists())                  # the portfolio record is not a deal
 
     def test_event_becomes_a_future_interaction_after_accepting(self):
         event = EventInfo(kind="general_assembly", date="2027-06-12", time="14:00", location="Geneva",

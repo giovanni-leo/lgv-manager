@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Bring to portfolio" %} – {{ company.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'pipeline' %}">{% translate "Pipeline" %}</a> › <a href="{% url 'deal_detail' deal.pk %}">{{ company.name }}{% if deal.round_name %} – {{ deal.round_name }}{% endif %}</a></p>
+<h1>{% translate "Bring to portfolio" %}</h1>
+<p class="muted">{% translate "The deal is invested. Its round goes to the portfolio: either as a new portfolio company, or added to a company the fund already holds (a follow-on). The deal stays in the pipeline as Invested, linked to the portfolio company. Then you record the round: our investment, price and valuation." %}</p>
+<form method="post" class="card">{% csrf_token %}
+  <label class="choice"><input type="radio" name="mode" value="new" {% if not suggested %}checked{% endif %}>
+    <strong>{% blocktranslate with name=company.name %}New portfolio company: {{ name }}{% endblocktranslate %}</strong>
+    <span class="muted small">{% translate "The company's documents, contacts and notes from the deal go with it." %}</span></label>
+  <label class="choice"><input type="radio" name="mode" value="existing" {% if suggested %}checked{% endif %}>
+    <strong>{% translate "Add the round to a company already in the portfolio" %}</strong>
+    <select name="company">{% for c in portfolio %}<option value="{{ c.pk }}" {% if suggested and c.pk == suggested.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    <span class="muted small">{% translate "The deal's documents move to that company; its contacts are added if they are new." %}</span></label>
+  {% if suggested %}<p class="notice small">{% blocktranslate with name=suggested.name %}{{ name }} is already in the portfolio: this is probably a follow-on.{% endblocktranslate %}</p>{% endif %}
+  <div class="actions"><button class="btn primary" type="submit">{% translate "Continue: record the round" %}</button>
+    <a class="btn" href="{% url 'deal_detail' deal.pk %}">{% translate "Cancel" %}</a></div>
+</form>
+{% endblock %}

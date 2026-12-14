@@ -49,6 +49,7 @@ FK_ACTIONS = [
     ("documents", "folder_id", "document_folders", "SET NULL"),
     ("deals", "fund_id", "investing_entities", "RESTRICT"),
     ("companies", "fund_id", "investing_entities", "RESTRICT"),
+    ("deals", "portfolio_company_id", "companies", "SET NULL"),
     ("contacts", "fund_id", "investing_entities", "RESTRICT"),
     ("co_investors", "fund_id", "investing_entities", "RESTRICT"),
     ("documents", "fund_id", "investing_entities", "RESTRICT"),

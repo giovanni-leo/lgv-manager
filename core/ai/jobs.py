@@ -266,8 +266,10 @@ def _domain(url_or_email):
 
 
 def match_company(name, website):
+    """The company an email or a search is about. A portfolio company wins over its pipeline twin."""
     key, domain = _company_key(name) if name else None, _domain(website)
-    for company in Company.objects.all():
+    companies = sorted(Company.objects.exclude(status="archived"), key=lambda c: c.status == "prospect")
+    for company in companies:
         names = [company.name, *(company.aliases or "").splitlines()]
         if key and any(_company_key(n) == key for n in names if n.strip()):
             return company
@@ -365,13 +367,21 @@ def run_email(job):
         if company is None:
             company = Company.objects.create(name=extraction.company_name.strip(),
                                              website=extraction.company_website or None)
-        deal = inbound.deal or company.deals.filter(stage__in=OPEN_STAGES).order_by("-opened_on", "-id").first()
-        # A portfolio company sending a report or a convocation is not a new deal, unless the email is about a round.
+        # A portfolio company sending a report or a convocation is not a new deal, unless the email is about a
+        # round: then the deal works on the company's pipeline twin, and the portfolio record stays untouched.
         about_a_round = bool(extraction.deal_facts or extraction.round_investors)
-        if deal is None and (company.status != Company.Status.PORTFOLIO or about_a_round):
+        portfolio = company if company.status != Company.Status.PROSPECT else None
+        deal = inbound.deal or Deal.objects.filter(
+            Q(company=company) | Q(portfolio_company=company), stage__in=OPEN_STAGES).order_by("-opened_on", "-id").first()
+        if deal is None and (portfolio is None or about_a_round):
+            from core.services.pipeline import pipeline_twin
+
             source = Contact.objects.filter(email__iexact=info["sender"]).first()
-            deal = Deal.objects.create(company=company, stage=DealStage.SOURCED, source_contact=source,
+            deal = Deal.objects.create(company=pipeline_twin(company), stage=DealStage.SOURCED, source_contact=source,
+                                       portfolio_company=portfolio,
                                        source_note=f"Email from {info['sender']}: {info['subject']}"[:500])
+        if deal is not None and portfolio is not None and about_a_round:
+            company = deal.company
         documents = _save_attachments(company, deal, info["attachments"], extraction.attachments)
         Interaction.objects.create(company=company, deal=deal, kind="email",
                                    occurred_on=(info["sent_at"] or timezone.now()).date(),

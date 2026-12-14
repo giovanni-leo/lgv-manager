@@ -194,7 +194,7 @@ class PipelineCardLinkTests(TestCase):
         admin = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
         verified_client(self.client, admin)
         co = Company.objects.create(name="Field Medical", status="portfolio")
-        invested = Deal.objects.create(company=co, stage="invested")
+        invested = Deal.objects.create(company=co, stage="invested", portfolio_company=co)
         open_deal = Deal.objects.create(company=Company.objects.create(name="Precisept"), stage="due_diligence")
         page = self.client.get("/pipeline/")
         self.assertContains(page, f'href="/companies/{co.pk}/"')

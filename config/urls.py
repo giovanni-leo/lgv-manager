@@ -28,6 +28,7 @@ urlpatterns = [
     path("deals/new/", views_app.deal_new, name="deal_new"),
     path("deals/<int:pk>/", views_app.deal_detail, name="deal_detail"),
     path("deals/<int:pk>/stage/", views_app.deal_stage, name="deal_stage"),
+    path("deals/<int:pk>/to-portfolio/", views_rounds.deal_to_portfolio, name="deal_to_portfolio"),
     path("deals/<int:pk>/participants/", views_app.participant_add, name="participant_add"),
     path("participants/<int:pk>/delete/", views_app.participant_delete, name="participant_delete"),
     path("interactions/add/", views_app.interaction_add, name="interaction_add"),

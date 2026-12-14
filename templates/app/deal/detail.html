@@ -16,9 +16,13 @@
   </form>
 </div>
 
-{% if deal.stage in "term_sheet invested" and perms.core.add_investment and perms.core.change_company %}
-<p class="notice">{% if deal.stage == "invested" %}{% translate "This round is marked as invested." %}{% else %}{% translate "Term sheet stage: when the round closes, record it in one step." %}{% endif %}
-  <a href="{% url 'record_round' company.pk %}?deal={{ deal.pk }}"><strong>{% translate "Record the financing round" %} →</strong></a></p>
+{% if deal.portfolio_company %}
+<p class="notice">{% translate "Invested: the round is in the portfolio." %}
+  <a href="{% url 'company_detail' deal.portfolio_company.pk %}"><strong>{{ deal.portfolio_company.name }} {% translate "in the portfolio" %} →</strong></a>
+  {% if not deal.investments.exists and perms.core.add_investment %}· <a href="{% url 'record_round' deal.portfolio_company.pk %}?deal={{ deal.pk }}"><strong>{% translate "Record the financing round" %}</strong></a>{% endif %}</p>
+{% elif deal.stage in "term_sheet invested" and perms.core.add_investment and perms.core.change_company %}
+<p class="notice">{% if deal.stage == "invested" %}{% translate "This round is marked as invested." %}{% else %}{% translate "Term sheet stage: when the round closes, bring it to the portfolio." %}{% endif %}
+  <a href="{% url 'deal_to_portfolio' deal.pk %}"><strong>{% translate "Bring to portfolio" %} →</strong></a></p>
 {% endif %}
 
 {% if pending %}<p class="notice"><a href="#suggestions-card">{% blocktranslate count n=pending|length %}{{ n }} suggestion from Claude to review{% plural %}{{ n }} suggestions from Claude to review{% endblocktranslate %} ↓</a></p>{% endif %}

@@ -23,6 +23,7 @@ from .funds import active_fund, fund_company_ids
 from .sections import SECTIONS, formfield
 from .services.exit import exit_analysis
 from .services.people import sort_people
+from .services.pipeline import pipeline_twin
 from .services.reports import portfolio_report_statuses, report_status
 from .services.ownership import consistency_warnings
 from .services.portfolio import (company_summary, deal_summary, known_investors, portfolio_totals,
@@ -170,7 +171,8 @@ def company_context(request, company):
         "documents_count": company.documents.count(),
         "company": company,
         "s": summary,
-        "open_deals": company.deals.filter(stage__in=OPEN_STAGES + ["on_hold"]),
+        "open_deals": Deal.objects.filter(Q(company=company) | Q(portfolio_company=company),
+                                          stage__in=OPEN_STAGES + ["on_hold"]),
         "investments": company.investments.select_related("share_class").order_by("-invest_date"),
         "realizations": company.realizations.order_by("-realized_on"),
         "events": timeline(company=company),
@@ -225,10 +227,13 @@ def deal_new(request):
         with transaction.atomic():
             company = data["company"] or Company.objects.create(
                 name=data["new_company"].strip(), sector=data["sector"] or None)
+            portfolio = company if company.status != Company.Status.PROSPECT else None
+            company = pipeline_twin(company)          # a follow-on works on the pipeline record, not the portfolio one
             deal = Deal.objects.create(
                 company=company, round_name=data["round_name"] or None, round_size=data["round_size"],
                 pre_money=data["pre_money"], proposed_ticket=data["proposed_ticket"], currency=data["currency"],
-                deadline=data["deadline"], source_contact=data["source_contact"], fund=company.fund)
+                deadline=data["deadline"], source_contact=data["source_contact"], fund=company.fund,
+                portfolio_company=portfolio)
         return redirect("deal_detail", pk=deal.pk)
     return render(request, "app/deal/new.html", {"form": form, "ai_enabled": settings.AI_ENABLED})
 
@@ -240,6 +245,10 @@ def deal_stage(request, pk):
     stage = request.POST.get("stage")
     if stage not in DealStage.values:
         return HttpResponse(status=400)
+    if stage == DealStage.INVESTED and stage != deal.stage and not deal.portfolio_company_id:
+        response = HttpResponse(status=204)     # invested: first choose where the round goes in the portfolio
+        response["HX-Redirect"] = reverse("deal_to_portfolio", args=[deal.pk])
+        return response
     if stage != deal.stage:
         if stage in FUND_REQUIRED_STAGES and deal.fund_id is None:
             funds = list(InvestingEntity.objects.all()[:2])
@@ -260,9 +269,6 @@ def deal_stage(request, pk):
                                    "page if someone else follows it.")
         if stage in (DealStage.INVESTED, DealStage.PASSED) and not deal.closed_on:
             deal.closed_on = timezone.localdate()
-        if stage == DealStage.INVESTED and deal.company.status == Company.Status.PROSPECT:
-            deal.company.status = Company.Status.PORTFOLIO
-            deal.company.save(update_fields=["status", "updated_at"])
         deal.save()
     response = HttpResponse(status=204)
     response["HX-Refresh"] = "true"

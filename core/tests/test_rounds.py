@@ -122,7 +122,7 @@ class RecordRoundPageTests(TestCase):
 
     def test_buttons(self):
         self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), f"/companies/{self.co.pk}/rounds/new/")
-        self.assertContains(self.client.get(f"/deals/{self.deal.pk}/"), f"rounds/new/?deal={self.deal.pk}")
+        self.assertContains(self.client.get(f"/deals/{self.deal.pk}/"), f"/deals/{self.deal.pk}/to-portfolio/")
 
     def test_open_deal_with_the_same_round_name_is_closed(self):
         self.client.post(self.url, {
@@ -196,3 +196,65 @@ class SimpleDetailTests(TestCase):
         self.co.refresh_from_db()
         self.assertEqual(self.co.cap_table_detail, "full")
         self.assertContains(self.client.get(self.url), "Cap table before this round")
+
+
+class DealFlowAndPortfolioTests(TestCase):
+    """Deals work on pipeline companies; the portfolio has its own records."""
+
+    def setUp(self):
+        self.fund = f.entity()
+        self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        verified_client(self.client, self.user)
+        self.held = Company.objects.create(name="Laza Medical", status="portfolio")
+
+    def test_follow_on_deal_uses_a_pipeline_twin_and_goes_back_to_the_held_company(self):
+        self.client.post("/deals/new/", {"company": self.held.pk, "currency": "USD", "round_name": "Series B"})
+        deal = Deal.objects.get()
+        self.assertNotEqual(deal.company, self.held)
+        self.assertEqual((deal.company.name, deal.company.status, deal.portfolio_company),
+                         ("Laza Medical", "prospect", self.held))
+        page = self.client.get(f"/deals/{deal.pk}/to-portfolio/")
+        self.assertContains(page, "probably a follow-on")
+        response = self.client.post(f"/deals/{deal.pk}/to-portfolio/", {"mode": "existing",
+                                                                         "company": self.held.pk})
+        self.assertRedirects(response, f"/companies/{self.held.pk}/rounds/new/?deal={deal.pk}",
+                             fetch_redirect_response=False)
+        deal.refresh_from_db()
+        self.assertEqual((deal.stage, deal.portfolio_company), ("invested", self.held))
+        self.assertEqual(deal.company.status, "archived")                       # the twin had no other deal
+        self.assertEqual(self.client.get(response["Location"]).status_code, 200)
+
+    def test_new_company_becomes_the_portfolio_company(self):
+        from core.services.pipeline import bring_to_portfolio
+
+        target = Company.objects.create(name="NewCo")
+        deal = Deal.objects.create(company=target, round_name="Seed", stage="term_sheet")
+        self.assertEqual(bring_to_portfolio(deal), target)
+        target.refresh_from_db()
+        self.assertEqual(target.status, "portfolio")
+        self.assertNotContains(self.client.get("/pipeline/"), f'href="/deals/{deal.pk}/"')
+
+
+class SeparateMigrationTests(TestCase):
+    def test_open_deals_on_portfolio_companies_move_to_a_twin(self):
+        import importlib
+
+        from django.apps import apps
+
+        from core.models import Document, Interaction
+
+        separate = importlib.import_module("core.migrations.0025_deal_portfolio_company").separate
+        held = Company.objects.create(name="Laza Medical", status="portfolio", sector="MedTech")
+        old = Deal.objects.create(company=held, stage="invested", round_name="Seed")
+        follow = Deal.objects.create(company=held, stage="due_diligence", round_name="Series B")
+        Interaction.objects.create(company=held, deal=follow, kind="note", occurred_on="2026-12-01", summary="DD call")
+        Interaction.objects.create(company=held, kind="board", occurred_on="2026-11-01", summary="Board")
+        separate(apps, None)
+        old.refresh_from_db()
+        follow.refresh_from_db()
+        self.assertEqual((old.company, old.portfolio_company), (held, held))
+        self.assertEqual((follow.company.status, follow.company.sector, follow.portfolio_company),
+                         ("prospect", "MedTech", held))
+        self.assertEqual(Interaction.objects.get(summary="DD call").company, follow.company)
+        self.assertEqual(Interaction.objects.get(summary="Board").company, held)
+        self.assertFalse(Document.objects.exists())

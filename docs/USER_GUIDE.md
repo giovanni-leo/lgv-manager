@@ -196,9 +196,17 @@ Each **fund** is a **separate space**: its own pipeline, companies, contacts, co
 - **Exchange rates** are loaded every day by the app from the European Central Bank (CHF per unit of EUR and USD) and are used for any conversion, on the date of the transaction or the last working day before it. A rate typed in **Data › Exchange rates** is never replaced. For a bank transfer whose real rate you know, enter it on the investment: it takes precedence.
 - Funds whose companies are not tracked share by share (for example LGV1) hold **positions at the reported value**: investment type *Position at the value reported by the fund*, with the cost, the value reported by the fund and the date of that value.
 
-### Pipeline cards and companies
+### Deal flow and portfolio
 
-The **Pipeline** shows one card per **deal** (a round the fund looks at), while **Portfolio** lists **companies** we have invested in, once each. A company can therefore have several deals over time. A card in the *Invested* column opens the **company** page, where the position, cap table and documents are; the other cards open the deal.
+The **deal flow** and the **portfolio** are kept apart.
+
+- A **deal** (a card in the Pipeline) works on a *pipeline company*: the documents, contacts and notes gathered while evaluating stay there.
+- The **Portfolio** lists the companies the fund has invested in. Their pages only change when a round is recorded, a report arrives or you edit them.
+- A deal about a company **already in the portfolio** (a follow-on) works on a pipeline copy of it, so the portfolio page is not touched while you evaluate. A round email from a portfolio company creates such a deal; a report or a convocation goes to the portfolio company, without a deal.
+- **Bring to portfolio**: when a deal is invested (moving it to *Invested*, or the button on the deal at *Term sheet*), the app asks where the round goes:
+  - **New portfolio company**: the pipeline company enters the portfolio, with its documents, contacts and notes;
+  - **Add to a company already in the portfolio** (proposed when the names match): the deal's documents move there and its new contacts are added.
+  Then the round form opens: our investment, price and valuation. The deal stays in the pipeline as *Invested*; its card opens the portfolio company.
 
 ## Champion and company reports
 

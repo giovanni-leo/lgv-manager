@@ -179,9 +179,10 @@ def record_round(company: Company, data: RoundInput) -> RoundResult:
 
     # We invested: the deal closes and the company joins the portfolio.
     if investment is not None:
-        if data.deal is not None and data.deal.stage != DealStage.INVESTED:
+        if data.deal is not None and (data.deal.stage != DealStage.INVESTED or not data.deal.portfolio_company_id):
             data.deal.stage = DealStage.INVESTED
             data.deal.closed_on = data.deal.closed_on or data.round_date
+            data.deal.portfolio_company = company
             data.deal.save()
         if company.status == Company.Status.PROSPECT:
             company.status = Company.Status.PORTFOLIO
@@ -298,9 +299,10 @@ def record_round_simple(company: Company, data: SimpleRoundInput) -> RoundResult
                                                    co_investor=get_or_create_investor(name, "vc"))
 
     if investment is not None:
-        if data.deal is not None and data.deal.stage != DealStage.INVESTED:
+        if data.deal is not None and (data.deal.stage != DealStage.INVESTED or not data.deal.portfolio_company_id):
             data.deal.stage = DealStage.INVESTED
             data.deal.closed_on = data.deal.closed_on or data.round_date
+            data.deal.portfolio_company = company
             data.deal.save()
         if company.status == Company.Status.PROSPECT:
             company.status = Company.Status.PORTFOLIO

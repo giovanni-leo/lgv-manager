@@ -3,11 +3,15 @@
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Company, Deal, InvestingEntity, ShareEvent
+from .services.pipeline import deal_for_round
 from .services.rounds import ExistingClass, RoundInput, SimpleRoundInput, record_round, record_round_simple
 from .templatetags.vc import money, num
 from .widgets import IsoDateInput
@@ -117,7 +121,8 @@ def _simple_round_view(request, company, deal):
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         if deal is None:
-            deal = company.deals.filter(round_name__iexact=d["round_name"].strip()).exclude(
+            deal = Deal.objects.filter(Q(company=company) | Q(portfolio_company=company),
+                                       round_name__iexact=d["round_name"].strip()).exclude(
                 stage__in=["invested", "passed"]).order_by("-opened_on", "-id").first()
         data = SimpleRoundInput(
             round_name=d["round_name"], round_date=d["round_date"], currency=d["currency"],
@@ -156,7 +161,9 @@ def record_round_view(request, company_pk):
         raise PermissionDenied
     deal = None
     if request.GET.get("deal"):
-        deal = get_object_or_404(Deal, pk=request.GET["deal"], company=company)
+        deal = deal_for_round(company, request.GET["deal"])
+        if deal is None:
+            raise Http404
     if company.is_simple:
         return _simple_round_view(request, company, deal)
     first_time = not ShareEvent.objects.filter(company=company).exists()
@@ -180,7 +187,8 @@ def record_round_view(request, company_pk):
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         if deal is None:  # an open deal for this same round is the one being closed
-            deal = company.deals.filter(round_name__iexact=d["round_name"].strip()).exclude(
+            deal = Deal.objects.filter(Q(company=company) | Q(portfolio_company=company),
+                                       round_name__iexact=d["round_name"].strip()).exclude(
                 stage__in=["invested", "passed"]).order_by("-opened_on", "-id").first()
         data = RoundInput(
             round_name=d["round_name"], round_date=d["round_date"], new_shares=d["new_shares"],
@@ -234,3 +242,30 @@ def set_cap_table_detail(request, company_pk):
         company.save(update_fields=["cap_table_detail", "updated_at"])
         messages.success(request, "Cap table detail: " + ("totals per class." if detail == "full" else "simple."))
     return redirect("company_detail", pk=company.pk)
+
+
+def deal_to_portfolio(request, pk):
+    """The deal is invested: its company becomes a portfolio company, or the round goes to one already there."""
+    from .services.pipeline import bring_to_portfolio, matching_portfolio_company
+
+    deal = get_object_or_404(Deal.objects.select_related("company"), pk=pk)
+    if not (request.user.has_perm("core.change_deal") and request.user.has_perm("core.change_company")):
+        raise PermissionDenied
+    suggested = matching_portfolio_company(deal)
+    portfolio = Company.objects.exclude(status__in=["prospect", "archived"]).order_by("name")
+    if request.method == "POST":
+        existing = None
+        if request.POST.get("mode") == "existing":
+            existing = portfolio.filter(pk=request.POST.get("company") or 0).first()
+            if existing is None:
+                messages.error(request, "Choose the portfolio company.")
+                return redirect("deal_to_portfolio", pk=deal.pk)
+        company = bring_to_portfolio(deal, existing)
+        messages.success(request, f"{deal.company.name} – {deal.round_name or 'round'}: "
+                                  + (f"added to {company.name} in the portfolio." if existing else
+                                     f"{company.name} is now in the portfolio.")
+                                  + " Record the round: our investment, price and valuation.")
+        return redirect(reverse("record_round", args=[company.pk]) + f"?deal={deal.pk}")
+    return render(request, "app/deal/to_portfolio.html", {
+        "deal": deal, "company": deal.company, "suggested": suggested, "portfolio": portfolio,
+        "nav_section": "pipeline"})

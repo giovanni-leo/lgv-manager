@@ -241,3 +241,4 @@ form.inline { display: inline; }
 .report-section .field { display: block; margin-top: .4rem; }
 tr.strong td { font-weight: 600; font-style: italic; }
 .sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: .5rem 0; }
+.choice { display: block; margin: .6rem 0; } .choice select { margin-left: .5rem; } .choice .small { display: block; margin-left: 1.6rem; }
