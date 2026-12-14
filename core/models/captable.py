@@ -221,6 +221,9 @@ class Investment(models.Model):
                                     related_name="investments", verbose_name=_("share class"))
     invest_date = models.DateField(_("investment date"))
     instrument = models.TextField(_("instrument"), choices=Instrument.choices)
+    funding_round = models.ForeignKey("FundingRound", on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name="our_investments", verbose_name=_("financing round"),
+                                      help_text=_("The round of the company this investment was part of."))
     round_name = models.TextField(_("round"), blank=True, null=True,
                                   help_text=_("As shown in the investor report, e.g. Seed, Series A, CLA to Series A."))
     shares = models.BigIntegerField(_("shares"), null=True, blank=True,

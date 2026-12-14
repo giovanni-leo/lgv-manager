@@ -258,3 +258,62 @@ class SeparateMigrationTests(TestCase):
         self.assertEqual(Interaction.objects.get(summary="DD call").company, follow.company)
         self.assertEqual(Interaction.objects.get(summary="Board").company, held)
         self.assertFalse(Document.objects.exists())
+
+
+class RoundHistoryTests(TestCase):
+    """Rounds and our position in one table."""
+
+    def setUp(self):
+        self.fund = f.entity()
+        self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        verified_client(self.client, self.user)
+        self.co = Company.objects.create(name="Small Co", status="portfolio")
+        self.url = f"/companies/{self.co.pk}/rounds/new/"
+
+    def round(self, **fields):
+        data = {"round_name": "Seed", "round_date": "2024-03-01", "currency": "CHF", "price_per_share": "2",
+                "amount_raised": "2000000", "pre_money": "", "post_money": "10000000", "fully_diluted": "",
+                "share_class": "", "new_class_name": "Seed", "our_shares": "100000", "our_amount": "",
+                "entity": self.fund.pk, "lead_investors": "Alpine", "other_investors": "", "notes": ""}
+        data.update(fields)
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+
+    def test_rounds_with_and_without_us_and_the_stake_after_each(self):
+        from core.services.round_history import history
+
+        self.round()
+        self.round(round_name="Series A", round_date="2025-06-01", price_per_share="5", post_money="50000000",
+                   amount_raised="10000000", our_shares="", new_class_name="Series A", lead_investors="Big VC")
+        Investment.objects.create(company=self.co, entity=self.fund, invest_date=D(2025, 9, 1),
+                                  instrument="convertible_loan", amount=Decimal(50000), currency="CHF")
+        rows = history(self.co, self.fund)
+        self.assertEqual([(r.label, r.joined) for r in rows],
+                         [("Seed", True), ("Series A", False), ("Convertible loan", True)])
+        self.assertEqual(rows[0].ours, Decimal("200000.00"))
+        self.assertEqual(rows[0].stake, Decimal("2.0000"))                 # 100k of 5M FD (10M / 2)
+        self.assertEqual(rows[1].stake, Decimal("1.0000"))                 # diluted: 100k of 10M FD
+        self.assertEqual(rows[0].leads, ["Alpine"])
+        page = self.client.get(f"/companies/{self.co.pk}/")
+        self.assertContains(page, "Financing rounds and our position")
+        self.assertContains(page, "not joined")
+        self.assertContains(page, "≈ 1.00%")
+        self.assertNotContains(page, "Our investments")                   # the old card is gone
+
+    def test_existing_investments_are_linked_to_their_round(self):
+        import importlib
+
+        from django.apps import apps
+
+        link = importlib.import_module("core.migrations.0029_link_investments_to_rounds").link
+        seed = FundingRound.objects.create(company=self.co, round_name="Seed", announced_on=D(2024, 3, 1))
+        a = FundingRound.objects.create(company=self.co, round_name="Series A", announced_on=D(2025, 6, 1))
+        by_name = Investment.objects.create(company=self.co, entity=self.fund, invest_date=D(2024, 1, 1),
+                                            instrument="convertible_loan", amount=1, round_name="seed")
+        by_date = Investment.objects.create(company=self.co, entity=self.fund, invest_date=D(2025, 6, 20),
+                                            instrument="convertible_loan", amount=1)
+        alone = Investment.objects.create(company=self.co, entity=self.fund, invest_date=D(2020, 1, 1),
+                                          instrument="convertible_loan", amount=1)
+        link(apps, None)
+        for inv in (by_name, by_date, alone):
+            inv.refresh_from_db()
+        self.assertEqual((by_name.funding_round, by_date.funding_round, alone.funding_round), (seed, a, None))

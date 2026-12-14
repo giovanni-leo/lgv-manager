@@ -573,11 +573,15 @@ class FundingHistoryTests(TestCase):
         decide(self.past_round(), self.user, accept=True)
         deal = Deal.objects.create(company=self.company, round_name="Series C")
         verified_client(self.client, self.user)
-        for url in (f"/companies/{self.company.pk}/", f"/deals/{deal.pk}/"):
-            page = self.client.get(url)
-            self.assertContains(page, "Funding history")
-            self.assertContains(page, "CHF 8M")
-            self.assertContains(page, "Alpine Health Ventures · lead")
+        page = self.client.get(f"/companies/{self.company.pk}/")     # portfolio: one table with our part
+        self.assertContains(page, "Financing rounds and our position")
+        self.assertContains(page, "CHF 8M")
+        self.assertContains(page, "lead: Alpine Health Ventures")
+        self.assertContains(page, "not joined")
+        page = self.client.get(f"/deals/{deal.pk}/")
+        self.assertContains(page, "Funding history")
+        self.assertContains(page, "CHF 8M")
+        self.assertContains(page, "Alpine Health Ventures · lead")
 
     def test_known_investors_on_company_and_deal_pages(self):
         decide(self.past_round(), self.user, accept=True)
@@ -592,8 +596,8 @@ class FundingHistoryTests(TestCase):
         self.assertIn("Series B 2025 (lead)", investors)
         self.assertIn("Series C</a>: Committed", investors)
         self.assertIn("MedCorp AG", investors)
-        self.assertLess(company_page.index("<h2>Overview"), company_page.index("Funding history"))
-        self.assertLess(company_page.index("Funding history"), company_page.index("Cap table today"))
+        self.assertLess(company_page.index("<h2>Overview"), company_page.index("Financing rounds and our position"))
+        self.assertLess(company_page.index("Financing rounds and our position"), company_page.index("Cap table today"))
 
         deal_page = self.client.get(f"/deals/{deal.pk}/").content.decode()
         existing = deal_page.split("Existing investors in the company")[1].split("</ul>")[0]
@@ -611,7 +615,7 @@ class FundingHistoryTests(TestCase):
         s = self.past_round()
         html = self.client.get(url).content.decode()
         self.assertGreater(html.index("Suggestions from Claude"), html.index("<h2>Contacts"))
-        self.assertLess(html.index('href="#suggestions-card"'), html.index("Funding history"))
+        self.assertLess(html.index('href="#suggestions-card"'), html.index("Financing rounds and our position"))
         decide(s, self.user, accept=True)
         html = self.client.get(url).content.decode()
         self.assertGreater(html.index("Suggestions from Claude"), html.index("<h2>Contacts"))

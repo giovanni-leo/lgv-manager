@@ -168,6 +168,9 @@ def record_round(company: Company, data: RoundInput) -> RoundResult:
     if data.notes:
         funding_round.notes = data.notes
     funding_round.save()
+    if investment is not None:
+        investment.funding_round = funding_round
+        investment.save(update_fields=["funding_round"])
     from core.ai.apply import get_or_create_investor
 
     for name in data.lead_investors:
@@ -289,6 +292,9 @@ def record_round_simple(company: Company, data: SimpleRoundInput) -> RoundResult
     if data.notes:
         funding_round.notes = data.notes
     funding_round.save()
+    if investment is not None:
+        investment.funding_round = funding_round
+        investment.save(update_fields=["funding_round"])
     from core.ai.apply import get_or_create_investor
 
     for name in data.lead_investors:

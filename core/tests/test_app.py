@@ -255,7 +255,7 @@ class PageTests(TestCase):
         for text in ["CardioSense SA", "10.00%", "CHF 200k", "CHF 500k", "2.50×"]:
             self.assertContains(portfolio, text)
         page = self.client.get(f"/companies/{self.co.pk}/")
-        for text in ["Our position", "Governance and reporting", "Cap table today", "Open round"]:
+        for text in ["Financing rounds and our position", "Governance and reporting", "Cap table today", "Open round"]:
             self.assertContains(page, text)
 
     def test_governance_section_edit(self):
@@ -336,12 +336,12 @@ class CompanyOverviewTests(TestCase):
 
     def test_prospect_page_hides_empty_portfolio_cards(self):
         html = self.client.get(f"/companies/{self.co.pk}/").content.decode()
-        self.assertNotIn("Our position", html)
+        self.assertNotIn("Financing rounds and our position", html)
         self.assertNotIn("Cap table today", html)
         self.assertIn('href="/pipeline/"', html.split("<h1>")[0])
         Company.objects.filter(pk=self.co.pk).update(status="portfolio")
         html = self.client.get(f"/companies/{self.co.pk}/").content.decode()
-        self.assertIn("Our position", html)
+        self.assertIn("Financing rounds and our position", html)
         self.assertIn("Cap table today", html)
 
     def test_overview_is_editable_in_place(self):

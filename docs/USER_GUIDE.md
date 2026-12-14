@@ -163,7 +163,16 @@ For several rounds, read the documents of the oldest first.
 The company page is the summary of everything we know about a company; its cards follow the company's phase.
 
 - **Pipeline company:** Overview, suggestions, Funding history, Investors, Activity and events, Documents, Contacts.
-- **Portfolio company:** the same, plus Our position, Company, Governance and reporting, Cap table today, Our investments, Reports and minutes.
+- **Portfolio company:** Overview, **Financing rounds and our position**, Company, Governance and reporting, Investors, Cap table today, Activity and events, Documents, Contacts, Reports and minutes.
+
+**Financing rounds and our position** is one table for the whole history of the company in the fund:
+
+- one line per financing round of the company, **with or without us**: date, amount raised, post-money and lead investor. The rounds we did not join are shown in grey with *not joined*: they explain how our stake was diluted;
+- in the shaded columns, our part: what **we put in** (in the fund's currency), **what we got** (shares and class, or the instrument such as a convertible loan) and **our stake after** the round, fully diluted (marked ≈ for a company followed in simple detail);
+- an investment without a round (e.g. a position imported from the fund's books) and each sale get a line of their own at their date;
+- the last line, **Today**: total invested, value of our stake, multiple, IRR and current stake.
+
+*Record a round* adds a round with our investment (or a round we did not join); *Add a past round* adds an older round by hand. Click a round's *edit* or our shares to correct them.
 
 | Card | What it shows |
 | --- | --- |

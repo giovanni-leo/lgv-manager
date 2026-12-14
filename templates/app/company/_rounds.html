@@ -1,0 +1,38 @@
+{% load i18n vc %}<section class="card wide" id="rounds-card">
+  <header><h2>{% translate "Financing rounds and our position" %}</h2>
+    {% if perms.core.add_investment and perms.core.change_company %}<a class="btn small primary" href="{% url 'record_round' company.pk %}">{% translate "Record a round" %}</a>{% endif %}
+    {% if perms.core.add_fundinground %}<a class="btn small subtle" href="{% admin_add 'fundinground' company=company.pk %}">{% translate "Add a past round" %}</a>{% endif %}</header>
+  {% if history %}
+  <div class="table-scroll"><table class="list rounds-table">
+    <thead><tr><th>{% translate "Round" %}</th><th>{% translate "Date" %}</th>
+      <th class="num">{% translate "Raised" %}</th><th class="num">{% translate "Post-money" %}</th>
+      <th class="num ours">{% translate "We put in" %} <small>{{ s.ccy }}</small></th><th class="ours">{% translate "What we got" %}</th>
+      <th class="num ours">{% translate "Our stake after" %}</th></tr></thead>
+    <tbody>
+    {% for r in history %}
+      <tr class="{% if r.joined %}joined{% elif r.realization %}sold{% else %}not-joined{% endif %}">
+        <td><strong>{{ r.label }}</strong>{% if r.leads %}<br><small class="muted">{% translate "lead" %}: {{ r.leads|join:", " }}</small>{% endif %}
+          {% if r.funding_round and perms.core.change_fundinground %} <a class="small muted" href="{% admin_change 'fundinground' r.funding_round.pk %}">{% translate "edit" %}</a>{% endif %}</td>
+        <td>{{ r.when|date:"Y-m"|default:"–" }}</td>
+        <td class="num">{% if r.funding_round %}{{ r.funding_round.amount|money:r.funding_round.currency }}{% endif %}</td>
+        <td class="num">{% if r.funding_round %}{{ r.funding_round.post_money|money:r.funding_round.currency }}{% endif %}</td>
+        <td class="num ours">{% if r.realization %}<span class="pos">+{{ r.realization.proceeds|money:r.realization.currency }}</span>
+          {% elif r.joined %}{{ r.ours|num }}{% else %}<span class="muted">{% translate "not joined" %}</span>{% endif %}</td>
+        <td class="ours">{% for i in r.investments %}<a href="{% admin_change 'investment' i.pk %}">{% if i.shares %}{{ i.shares|num }}{% if i.share_class %} {{ i.share_class.name }}{% endif %}{% else %}{{ i.get_instrument_display }}{% endif %}</a>{% if not forloop.last %} + {% endif %}{% endfor %}
+          {% if r.realization %}{{ r.realization.get_kind_display }}{% if r.realization.shares_sold %} · {{ r.realization.shares_sold|num }}{% endif %}{% endif %}</td>
+        <td class="num ours">{% if r.stake is not None %}{% if s.simple %}≈ {% endif %}{{ r.stake|pct }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr>
+      <td colspan="4"><strong>{% translate "Today" %}</strong> <span class="muted small">{% if s.valuation %}{% translate "valued at" %} {{ s.valuation.valuation_date|date:"Y-m-d" }}{% endif %}</span></td>
+      <td class="num ours"><strong>{{ s.invested_chf|num }}</strong></td>
+      <td class="ours">{% translate "value" %} <strong>{{ s.stake_value_chf|money:s.ccy }}</strong>{% if s.realized_chf %} · {% translate "realised" %} {{ s.realized_chf|money:s.ccy }}{% endif %}
+        · <strong>{{ s.moic|multiple }}</strong>{% if s.irr is not None %} · IRR {{ s.irr|ratio_pct }}{% endif %}</td>
+      <td class="num ours"><strong>{% if s.ownership.pct_fully_diluted %}{% if s.simple %}≈ {% endif %}{{ s.ownership.pct_fully_diluted|pct }}{% endif %}</strong></td>
+    </tr></tfoot>
+  </table></div>
+  <p class="muted small">{% translate "Every round of the company, with or without us: the rounds we did not join explain how our stake was diluted. Amounts we put in are in the fund's currency; the stake is fully diluted after each round" %}{% if s.simple %} {% translate "(an estimate: this company is followed in simple detail)" %}{% endif %}.</p>
+  {% if s.missing_fx %}<p class="notice">{% translate "An exchange rate is missing: add it under Data › Exchange rates." %}</p>{% endif %}
+  {% else %}<p class="muted">{% translate "No round recorded yet. Use “Record a round” for a round we joined, or “Add a past round” for the others." %}</p>{% endif %}
+</section>
