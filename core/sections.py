@@ -52,8 +52,8 @@ SECTIONS = {
     ("participant", "row"): Section(RoundParticipant, ("role", "status", "amount", "currency", "contact", "notes"),
                                     "app/deal/_participant_row.html", "change_roundparticipant", row=True),
     ("company", "profile"): Section(Company, ("name", "status", "sector", "city", "country", "website",
-                                              "legal_name", "description"), "app/company/_overview.html",
-                                    "change_company", wide=True),
+                                              "legal_name", "description"), "app/company/_about.html",
+                                    "change_company"),
     ("company", "governance"): Section(Company, ("board_role", "reporting_frequency", "data_room_url"),
                                        "app/company/_governance.html", "change_company"),
 }

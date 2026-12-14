@@ -6,12 +6,17 @@
       <form class="fund-select" method="post" action="{% url 'fund_select' %}">{% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <label class="sr-only" for="fund-picker">{% translate "Fund" %}</label>
-        <select id="fund-picker" name="fund" onchange="this.form.submit()" title="{{ active_fund.name }}" {% if funds|length < 2 %}disabled{% endif %}>
+        <select id="fund-picker" name="fund" title="{{ active_fund.name }}"
+                onchange="if (this.value === 'new') { location.href = '{% url 'fund_new' %}'; } else if (this.value === 'manage') { location.href = '{% url 'fund_list' %}'; } else { this.form.submit(); }"
+                {% if funds|length < 2 and not user.is_superuser %}disabled{% endif %}>
           {% for f in funds %}<option value="{{ f.pk }}" {% if f.pk == active_fund.pk %}selected{% endif %}>{{ f.label }} · {{ f.base_currency }}</option>{% endfor %}
+          {% if user.is_superuser %}<option disabled>──────────</option>
+          <option value="new">＋ {% translate "New fund…" %}</option>
+          <option value="manage">{% translate "Funds and access…" %}</option>{% endif %}
         </select><noscript><button type="submit">OK</button></noscript>
       </form>
       {% endif %}
-      {% if user.is_superuser %}<a class="fund-manage" href="{% url 'fund_list' %}" title="{% translate 'Funds: create one, choose who sees each' %}">{% if active_fund %}⚙{% else %}{% translate "Create the first fund" %}{% endif %}</a>{% endif %}
+      {% if user.is_superuser and not active_fund %}<a class="fund-manage" href="{% url 'fund_new' %}">＋ {% translate "Create the first fund" %}</a>{% endif %}
     {% endif %}
   </div>
 

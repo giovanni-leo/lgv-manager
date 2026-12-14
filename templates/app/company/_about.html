@@ -1,0 +1,12 @@
+{% load i18n vc %}<section class="card" id="company-{{ company.pk }}-profile">
+  <header><h2>{% translate "Company" %}</h2>
+    {% if perms.core.change_company %}<button class="btn small subtle" hx-get="{% url 'section' 'company' company.pk 'profile' %}?edit=1" hx-target="#company-{{ company.pk }}-profile" hx-swap="outerHTML">{% translate "Edit" %}</button>{% endif %}</header>
+  {% if company.description %}<p class="description pre scroll-short">{{ company.description }}</p>
+  {% else %}<p class="muted small">{% translate "No description yet." %}{% if perms.core.change_company %} {% translate "Add one with Edit, or let Claude find it with “Search the web”." %}{% endif %}</p>{% endif %}
+  <dl class="pairs">
+    <div><dt>{% translate "Website" %}</dt><dd>{% if company.website %}<a href="{% if '://' not in company.website %}https://{% endif %}{{ company.website }}" target="_blank" rel="noopener">{{ company.website|cut:"https://"|cut:"http://"|cut:"www."|truncatechars:28 }}</a>{% else %}–{% endif %}</dd></div>
+    <div><dt>{% translate "Legal name" %}</dt><dd>{{ company.legal_name|default:"–" }}</dd></div>
+    <div><dt>{% translate "Sector" %}</dt><dd>{{ company.sector|default:"–" }}</dd></div>
+    <div><dt>{% translate "Location" %}</dt><dd>{{ company.city|default:"" }}{% if company.city and company.country %}, {% endif %}{{ company.country|default:"" }}{% if not company.city and not company.country %}–{% endif %}</dd></div>
+  </dl>
+</section>

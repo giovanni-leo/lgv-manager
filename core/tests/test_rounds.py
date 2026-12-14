@@ -294,7 +294,7 @@ class RoundHistoryTests(TestCase):
         self.assertEqual(rows[1].stake, Decimal("1.0000"))                 # diluted: 100k of 10M FD
         self.assertEqual(rows[0].leads, ["Alpine"])
         page = self.client.get(f"/companies/{self.co.pk}/")
-        self.assertContains(page, "Financing rounds and our position")
+        self.assertContains(page, "Capital and our position")
         self.assertContains(page, "not joined")
         self.assertContains(page, "≈ 1.00%")
         self.assertNotContains(page, "Our investments")                   # the old card is gone

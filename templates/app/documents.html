@@ -1,8 +1,39 @@
 {% extends "base.html" %}{% load i18n vc %}
-{% block title %}{% translate "Documents" %} · {{ SITE_NAME }}{% endblock %}
+{% block title %}{% translate "Documents" %} · {{ SITE_NAME }}<script>
+(function () {
+  // Column widths: drag the thin bars between the columns; the widths are remembered on this device.
+  const grid = document.getElementById("docs3");
+  const KEY = "docs3-columns", MIN = [140, 220];
+  let widths = [210, 400];
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(saved)) widths = saved; } catch (e) {}
+  const apply = () => grid.style.setProperty("--docs3-cols", `${widths[0]}px 6px ${widths[1]}px 6px minmax(0, 1fr)`);
+  apply();
+  grid.querySelectorAll(".col-resizer").forEach((bar) => {
+    bar.addEventListener("pointerdown", (e) => {
+      const i = Number(bar.dataset.col) - 1, start = e.clientX, from = widths[i];
+      bar.setPointerCapture(e.pointerId);
+      grid.classList.add("resizing");
+      const move = (ev) => {
+        const max = grid.clientWidth - (i === 0 ? widths[1] : widths[0]) - 320;
+        widths[i] = Math.max(MIN[i], Math.min(max, from + ev.clientX - start));
+        apply();
+      };
+      const stop = () => {
+        bar.removeEventListener("pointermove", move);
+        grid.classList.remove("resizing");
+        try { localStorage.setItem(KEY, JSON.stringify(widths)); } catch (e) {}
+      };
+      bar.addEventListener("pointermove", move);
+      bar.addEventListener("pointerup", stop, {once: true});
+    });
+    bar.addEventListener("dblclick", () => { widths = [210, 400]; apply(); try { localStorage.removeItem(KEY); } catch (e) {} });
+  });
+})();
+</script>
+{% endblock %}
 {% block main_class %}full{% endblock %}
 {% block content %}
-<div class="docs3">
+<div class="docs3" id="docs3">
   <aside class="docs3-tags">
     <form method="get" class="docs3-company">
       <select name="company" onchange="this.form.submit()" aria-label="{% translate 'Company' %}">
@@ -19,6 +50,7 @@
       {% if company %}<a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a>{% endif %}</p>{% endif %}
   </aside>
 
+  <div class="col-resizer" data-col="1" title="{% translate 'Drag to resize' %}" role="separator" aria-orientation="vertical"></div>
   <section class="docs3-list">
     <form method="get" action="{% url 'documents' %}" class="docs3-search" id="doc-form">
       {% csrf_token %}
@@ -53,6 +85,7 @@
     </p>{% endif %}
   </section>
 
+  <div class="col-resizer" data-col="2" title="{% translate 'Drag to resize' %}" role="separator" aria-orientation="vertical"></div>
   <section class="docs3-preview" id="doc-preview">
     {% if preview %}{% include "app/_document_preview.html" %}{% else %}<p class="muted docs3-empty">{% translate "Choose a document to read it here." %}</p>{% endif %}
   </section>

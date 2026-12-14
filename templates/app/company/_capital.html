@@ -1,0 +1,64 @@
+{% load i18n vc %}<section class="card" id="capital-card">
+  <header><h2>{% translate "Capital and our position" %}</h2>
+    {% if company.cap_table_detail == "full" %}<span class="badge">{% translate "full detail" %}</span>{% else %}<span class="badge">{% translate "simple detail" %}</span>{% endif %}</header>
+  <nav class="tabs2" role="tablist">
+    <a href="#cap-rounds" data-tab="cap-rounds" class="{% if not exit.chosen and not exit.bad_input %}on{% endif %}">{% translate "Rounds and cap table" %}</a>
+    {% if exit %}<a href="#cap-exit" data-tab="cap-exit" class="{% if exit.chosen or exit.bad_input %}on{% endif %}">{% translate "If the company is sold" %}</a>{% endif %}
+    <a href="#cap-investors" data-tab="cap-investors">{% translate "Co-investors" %}{% if investors %} <span class="count">{{ investors|length }}</span>{% endif %}</a>
+  </nav>
+
+  <div class="tab-panel" id="cap-rounds" {% if exit.chosen or exit.bad_input %}hidden{% endif %}>
+  {% if capital %}
+  <div class="table-scroll scroll-tall"><table class="cap">
+    <thead><tr><th>{% translate "Layer of the capital" %}</th><th>{% translate "Date" %}</th><th class="num">{% translate "Price / share" %}</th>
+      <th class="num">{% translate "Post-money" %}</th><th class="num">{% translate "Shares" %}</th><th>{% translate "Terms" %}</th>
+      <th class="num ours">{% translate "We put in" %} <small>{{ s.ccy }}</small></th><th class="num ours">{% translate "Our shares" %}</th><th class="num ours">{% translate "Our stake after" %}</th></tr></thead>
+    <tbody>
+    {% for r in capital %}
+      <tr class="k-{{ r.kind }}{% if r.kind == 'round' and not r.joined %} not-joined{% endif %}">
+        <td><strong>{{ r.label }}</strong>{% if r.note or r.funding_round.amount %} <small>{{ r.note }}{% if r.note and r.funding_round.amount %} · {% endif %}{% if r.funding_round.amount %}{% translate "raised" %} {{ r.funding_round.amount|money:r.funding_round.currency }}{% endif %}</small>{% endif %}
+          {% if r.funding_round and perms.core.change_fundinground %}<a class="row-edit" href="{% admin_change 'fundinground' r.funding_round.pk %}" title="{% translate 'Edit the round' %}">✎</a>{% endif %}</td>
+        <td>{{ r.when|date:"Y-m"|default:"" }}</td>
+        <td class="num">{% if r.price %}{{ r.price|floatformat:"2" }}{% endif %}</td>
+        <td class="num">{% if r.post_money %}{{ r.post_money|money:r.currency }}{% endif %}</td>
+        <td class="num">{% if r.shares %}{{ r.shares|num }}{% endif %}</td>
+        <td><small>{{ r.terms }}</small></td>
+        <td class="num ours">{% if r.kind == "sale" %}<span class="pos">+{{ r.realization.proceeds|money:r.realization.currency }}</span>
+          {% elif r.ours is not None %}{{ r.ours|num }}{% elif r.kind == "round" and not r.joined %}<span class="muted">{% translate "not joined" %}</span>{% endif %}</td>
+        <td class="num ours">{% for i in r.investments %}{% if forloop.first %}<a href="{% admin_change 'investment' i.pk %}">{% endif %}{% endfor %}{{ r.our_shares }}{% if r.investments %}</a>{% endif %}
+          {% if r.kind == "sale" %}{{ r.realization.get_kind_display }}{% endif %}</td>
+        <td class="num ours">{% if r.stake is not None %}{% if s.simple %}≈ {% endif %}{{ r.stake|pct }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr>
+      <td>{% translate "Total, fully diluted" %}</td><td></td><td></td>
+      <td class="num">{% if s.valuation.post_money %}{{ s.valuation.post_money|money:s.valuation.currency }}{% endif %}</td>
+      <td class="num">{% if s.ownership.fully_diluted_total %}{% if s.simple %}≈ {% endif %}{{ s.ownership.fully_diluted_total|num }}{% endif %}</td><td></td>
+      <td class="num ours">{{ s.invested_chf|num }}</td>
+      <td class="num ours">{% if s.ownership.my_as_converted %}{{ s.ownership.my_as_converted|num }}{% endif %}</td>
+      <td class="num ours">{% if s.ownership.pct_fully_diluted %}{% if s.simple %}≈ {% endif %}{{ s.ownership.pct_fully_diluted|pct }}{% endif %}</td>
+    </tr></tfoot>
+  </table></div>
+  <p class="hint">{% translate "Rounds in grey: we did not join them, they explain the dilution." %}
+    {% if s.simple %}{% translate "Simple detail: only our position and the rounds; the total is worked out from the last round (≈)." %}{% if s.fd %} {% blocktranslate with n=s.fd.shares|num src=s.fd.source d=s.fd.on|date:"Y-m-d" %}{{ n }} shares fully diluted ({{ src }}, {{ d }}).{% endblocktranslate %}{% endif %}
+    {% else %}{% translate "Full detail: the shares of every class, option pool included." %}{% endif %}
+    {% if perms.core.change_company %}<form method="post" action="{% url 'company_cap_table_detail' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="detail" value="{% if s.simple %}full{% else %}simple{% endif %}"><button class="linklike" type="submit">{% if s.simple %}{% translate "Switch to full detail" %}{% else %}{% translate "Switch to simple detail" %}{% endif %}</button></form>{% endif %}</p>
+  {% for c in s.warnings %}<p class="notice small">⚠ {{ c.share_class }}: {% if c.inconsistent %}{% translate "our shares exceed the shares outstanding" %}. {% endif %}{% if c.missing_issuance %}{% translate "issuance events are missing" %}. {% endif %}{% if c.negative_position %}{% translate "more shares sold than held" %}.{% endif %}</p>{% endfor %}
+  {% if s.missing_fx %}<p class="notice small">{% translate "An exchange rate is missing: add it under Data › Exchange rates." %}</p>{% endif %}
+  {% else %}<p class="muted">{% translate "No round recorded yet. Use ＋ Add › Record a round for a round we joined, or › Add a past round for the others." %}</p>{% endif %}
+  </div>
+
+  {% if exit %}<div class="tab-panel" id="cap-exit" {% if not exit.chosen and not exit.bad_input %}hidden{% endif %}>{% include "app/company/_exit_body.html" %}</div>{% endif %}
+
+  <div class="tab-panel" id="cap-investors" hidden>{% include "app/company/_investors_body.html" %}</div>
+</section>
+<script>
+document.querySelectorAll("#capital-card .tabs2 a").forEach(function (a) {
+  a.addEventListener("click", function (e) {
+    e.preventDefault();
+    document.querySelectorAll("#capital-card .tabs2 a").forEach(function (x) { x.classList.toggle("on", x === a); });
+    document.querySelectorAll("#capital-card .tab-panel").forEach(function (p) { p.hidden = p.id !== a.dataset.tab; });
+  });
+});
+</script>

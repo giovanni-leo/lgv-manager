@@ -21,9 +21,24 @@
   </div>
   <div class="head-actions">
     {% if company.data_room_url %}<a class="btn" href="{{ company.data_room_url }}" target="_blank" rel="noopener">{% translate "Data room" %} ↗</a>{% endif %}
-    {% if perms.core.add_investment and perms.core.change_company %}<a class="btn" href="{% url 'record_round' company.pk %}">{% translate "Record a financing round" %}</a>{% endif %}
-    {% if perms.core.add_deal %}<a class="btn" href="{% url 'deal_new' %}?company={{ company.pk }}">{% translate "New deal" %}</a>{% endif %}
-    {% if ENABLE_COMPANY_MERGE and perms.core.delete_company and perms.core.change_company %}<a class="btn subtle" href="{% url 'company_merge' company.pk %}">{% translate "Merge a duplicate…" %}</a>{% endif %}
+    {% if perms.core.change_company or perms.core.add_document %}
+    <details class="add-menu">
+      <summary class="btn primary">＋ {% translate "Add" %}</summary>
+      <div class="add-menu-list">
+        {% if perms.core.add_investment and perms.core.change_company %}<a href="{% url 'record_round' company.pk %}">{% translate "Record a financing round" %}<small>{% translate "with our investment, or one we did not join" %}</small></a>{% endif %}
+        {% if perms.core.add_fundinground %}<a href="{% admin_add 'fundinground' company=company.pk %}">{% translate "Add a past round" %}<small>{% translate "by hand, without our part" %}</small></a>{% endif %}
+        <a href="#events-card" onclick="this.closest('details').open=false">{% translate "Note, meeting or event" %}</a>
+        {% if perms.core.add_document %}<a href="{% admin_add 'document' company=company.pk %}">{% translate "Document" %}</a>{% endif %}
+        {% if perms.core.add_companymetric %}<a href="{% admin_add 'companymetric' company=company.pk %}">{% translate "Figures" %}<small>{% translate "cash, burn, revenue, headcount" %}</small></a>{% endif %}
+        {% if perms.core.add_valuation %}<a href="{% admin_add 'valuation' company=company.pk %}">{% translate "Valuation" %}</a>{% endif %}
+        {% if perms.core.add_contact %}<a href="{% admin_add 'contact' company=company.pk %}">{% translate "Person" %}</a>{% endif %}
+        {% if ai_enabled and perms.core.add_investment and perms.core.change_company and show_portfolio %}<a href="{% url 'cap_table_read' company.pk %}">📄 {% translate "Cap table from documents" %}<small>{% translate "Claude reads the financing documents" %}</small></a>{% endif %}
+        {% if perms.core.change_company and show_portfolio %}<a href="{% admin_change 'company' company.pk %}">{% translate "Share classes and events" %}<small>{% translate "all the data, in Data" %}</small></a>{% endif %}
+        {% if perms.core.add_deal %}<a href="{% url 'deal_new' %}?company={{ company.pk }}">{% translate "New deal" %}<small>{% translate "a follow-on round to evaluate" %}</small></a>{% endif %}
+        {% if ENABLE_COMPANY_MERGE and perms.core.delete_company and perms.core.change_company %}<a href="{% url 'company_merge' company.pk %}">{% translate "Merge a duplicate…" %}</a>{% endif %}
+      </div>
+    </details>
+    {% endif %}
   </div>
 </div>
 
@@ -31,30 +46,25 @@
 <p class="notice">{% translate "Open round" %}: <a href="{% url 'deal_detail' d.pk %}"><strong>{{ d.round_name|default:_("deal") }}</strong></a>
   · {{ d.get_stage_display }}{% if d.deadline %} · {% translate "deadline" %} {{ d.deadline|date:"Y-m-d" }}{% endif %}</p>
 {% endfor %}
-
 {% if pending %}<p class="notice"><a href="#suggestions-card">{% blocktranslate count n=pending|length %}{{ n }} suggestion from Claude to review{% plural %}{{ n }} suggestions from Claude to review{% endblocktranslate %} ↓</a></p>{% endif %}
+
+{% if show_portfolio %}{% include "app/company/_kpis.html" %}{% endif %}
 
 <div class="split">
   <div class="split-main">
-    {% include "app/company/_overview.html" %}
-    {% if show_portfolio %}
-      {% include "app/company/_rounds.html" %}
-      {% include "app/company/_captable.html" %}{% include "app/company/_exit.html" %}
-    {% else %}
-      {% include "app/_funding_rounds.html" %}
-    {% endif %}
+    {% if show_portfolio %}{% include "app/company/_capital.html" %}{% else %}{% include "app/_funding_rounds.html" %}{% endif %}
     {% include "app/_events.html" %}
     <div id="documents-card">{% include "app/_documents_card.html" %}</div>
-    {% include "app/company/_investors.html" %}
+    {% if not show_portfolio %}{% include "app/company/_investors.html" %}{% endif %}
     {% include "app/_suggestions.html" %}
   </div>
   <aside class="split-side">
+    {% include "app/company/_about.html" %}
     {% if show_portfolio %}
       {% include "app/company/_value.html" %}
       {% include "app/company/_governance.html" %}
     {% endif %}
     {% include "app/_contacts_card.html" %}
-    {% if show_portfolio %}{% include "app/company/_reports.html" %}{% endif %}
   </aside>
 </div>
 {% endblock %}

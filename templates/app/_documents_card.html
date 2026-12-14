@@ -8,7 +8,7 @@
       {% if ai_enabled and perms.core.add_investment and perms.core.change_company and folder.documents.all %}<a class="muted small" href="{% url 'cap_table_read' company.pk %}?folder={{ folder.pk }}">{% translate "Read cap table" %}</a>{% endif %}</summary>
     <ul class="docs">
       {% for d in folder.documents.all %}
-      <li><a href="{{ d.file.url }}" target="_blank" rel="noopener">{{ d.title }}</a> <a class="muted small" href="{% admin_change 'document' d.pk %}">{% translate "edit" %}</a>
+      <li class="doc-row"><a href="{% url 'documents' %}?company={{ d.company_id }}&doc={{ d.pk }}" title="{% translate 'Open in Documents' %}">{{ d.title }}</a>
         <span class="muted">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}</span></li>
       {% empty %}<li class="muted">{% translate "Empty folder." %}</li>{% endfor %}
     </ul>
@@ -16,7 +16,7 @@
   {% endfor %}
   <ul class="docs">
     {% for d in documents %}
-    <li><a href="{{ d.file.url }}" target="_blank" rel="noopener">{{ d.title }}</a> <a class="muted small" href="{% admin_change 'document' d.pk %}">{% translate "edit" %}</a>
+    <li class="doc-row"><a href="{% url 'documents' %}?company={{ d.company_id }}&doc={{ d.pk }}" title="{% translate 'Open in Documents' %}">{{ d.title }}</a>
       <span class="muted">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}</span></li>
     {% empty %}{% if not document_folders %}<li class="muted">{% translate "No documents yet." %}</li>{% endif %}{% endfor %}
   </ul>

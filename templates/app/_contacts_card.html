@@ -1,7 +1,7 @@
 {% load i18n vc %}<section class="card">
-  <header><h2>{% translate "Contacts" %}</h2>
+  <header><h2>{% translate "People" %}</h2>
     {% if perms.core.add_contact %}<a class="btn small" href="{% admin_add 'contact' company=company.pk %}">{% translate "Add" %}</a>{% endif %}</header>
-  <ul class="people">
+  <ul class="people scroll-mid">
     {% for row in contacts %}{% with c=row.contact %}
     <li><strong>{{ c.full_name }}</strong>
       <span class="muted">{{ c.role|default:"" }}{% if row.label %}{% if c.role %} · {% endif %}{{ row.label }}{% endif %}</span>

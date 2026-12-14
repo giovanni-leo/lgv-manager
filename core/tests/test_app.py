@@ -255,7 +255,7 @@ class PageTests(TestCase):
         for text in ["CardioSense SA", "10.00%", "CHF 200k", "CHF 500k", "2.50×"]:
             self.assertContains(portfolio, text)
         page = self.client.get(f"/companies/{self.co.pk}/")
-        for text in ["Financing rounds and our position", "Governance and reporting", "Cap table today", "Open round"]:
+        for text in ["Capital and our position", "Governance", "Our stake", "Open round"]:
             self.assertContains(page, text)
 
     def test_governance_section_edit(self):
@@ -328,26 +328,29 @@ class CompanyOverviewTests(TestCase):
                                  target_date=timezone.localdate() + timedelta(days=30))
         Contact.objects.create(full_name="Marc Dubois", role="CEO", company=self.co)
         html = self.client.get(f"/companies/{self.co.pk}/").content.decode()
-        overview = html.split("<h2>Overview")[1].split("</section>")[0]
-        for text in ["Blood test for early detection", "Diagnostics", "Lausanne", "Seed", "CHF 4.5M",
-                     "Marc Dubois", "Pivotal study start", "in 30 days"]:
-            self.assertIn(text, overview)
-        self.assertLess(html.index("<h2>Overview"), html.index("Funding history"))
+        about = html.split('id="company-%d-profile"' % self.co.pk)[1].split("</section>")[0]
+        for text in ["Blood test for early detection", "Diagnostics", "Lausanne"]:
+            self.assertIn(text, about)
+        self.assertIn("CHF 4.5M", html.split("Funding history")[1])
+        self.assertIn("Marc Dubois", html.split("<h2>People")[1])
+        Company.objects.filter(pk=self.co.pk).update(status="portfolio")
+        kpis = self.client.get(f"/companies/{self.co.pk}/").content.decode().split('<dl class="kpis">')[1].split("</dl>")[0]
+        self.assertIn("Pivotal study start", kpis)
 
     def test_prospect_page_hides_empty_portfolio_cards(self):
         html = self.client.get(f"/companies/{self.co.pk}/").content.decode()
-        self.assertNotIn("Financing rounds and our position", html)
-        self.assertNotIn("Cap table today", html)
+        self.assertNotIn("Capital and our position", html)
+        self.assertNotIn('<dl class="kpis">', html)
         self.assertIn('href="/pipeline/"', html.split("<h1>")[0])
         Company.objects.filter(pk=self.co.pk).update(status="portfolio")
         html = self.client.get(f"/companies/{self.co.pk}/").content.decode()
-        self.assertIn("Financing rounds and our position", html)
-        self.assertIn("Cap table today", html)
+        self.assertIn("Capital and our position", html)
+        self.assertIn('<dl class="kpis">', html)
 
     def test_overview_is_editable_in_place(self):
         form = self.client.get(f"/s/company/{self.co.pk}/profile/?edit=1")
         self.assertContains(form, 'name="description"')
-        self.assertContains(form, "card editing wide")
+        self.assertContains(form, "card editing")
         response = self.client.post(f"/s/company/{self.co.pk}/profile/", {
             "name": "NeuroPath SA", "status": "prospect", "sector": "Diagnostics", "city": "Geneva",
             "description": "New description."})

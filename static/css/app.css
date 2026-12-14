@@ -249,7 +249,7 @@ tr.strong td { font-weight: 600; font-style: italic; }
 .rounds-table tfoot td { border-top: 2px solid var(--line); padding-top: .4rem; }
 .rounds-table .pos { color: var(--ok); }
 /* Documents: tags | list | preview, as in Paperbrain */
-.docs3 { display: grid; grid-template-columns: 210px minmax(300px, 400px) minmax(0, 1fr); gap: .8rem;
+.docs3 { display: grid; grid-template-columns: var(--docs3-cols, 210px 6px 400px 6px minmax(0, 1fr)); gap: .35rem;
   height: calc(100vh - 56px); min-height: 520px; }
 .docs3 > * { overflow: auto; min-height: 0; }
 .docs3-tags .docs3-company select { width: 100%; margin-bottom: .6rem; }
@@ -301,3 +301,59 @@ tr.strong td { font-weight: 600; font-style: italic; }
   main { padding: .6rem .6rem 1rem; }
   .topbar { padding: .4rem .6rem; }
 }
+/* Company page: key figures, capital table, side cards */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .9rem; margin: 0 0 .9rem; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .65rem 1rem; min-width: 0; }
+.kpi dt { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.kpi dd { margin: .15rem 0 0; font-size: 1.4rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi dd.kpi-text { font-size: 1.05rem; }
+.kpi dd small { display: block; font-size: .75rem; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.kpi.runway-critical dd { color: var(--bad); } .kpi.runway-warning dd { color: var(--warn); }
+@media (max-width: 1300px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tabs2 { display: flex; gap: 1.2rem; border-bottom: 1px solid var(--line); margin: -.2rem 0 .6rem; }
+.tabs2 a { padding: .35rem 0; color: var(--muted); text-decoration: none; font-size: .9rem; }
+.tabs2 a.on { color: var(--accent); border-bottom: 2px solid var(--accent); font-weight: 600; }
+table.cap { width: 100%; border-collapse: collapse; font-size: .92rem; }
+table.cap th { font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); text-align: left;
+  padding: .4rem .5rem; border-bottom: 1px solid var(--line); font-weight: 600; position: sticky; top: 0; background: var(--card); }
+table.cap td { padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.cap .num { text-align: right; white-space: nowrap; }
+table.cap .ours { background: #f1f8f5; } table.cap th.ours { color: var(--accent); background: #f1f8f5; }
+table.cap tr.not-joined td:not(.ours) { color: #8a92a0; }
+table.cap td:first-child { border-left: 3px solid transparent; }
+table.cap tr.k-common td:first-child, table.cap tr.k-pool td:first-child { border-left-color: #c9d8f0; }
+table.cap tr.k-round td:first-child { border-left-color: var(--accent); }
+table.cap tr.k-convertible td:first-child { border-left: 3px dashed var(--warn); }
+table.cap tr.k-sale td:first-child { border-left-color: var(--ok); }
+table.cap small { color: var(--muted); font-weight: 400; }
+table.cap tfoot td { border-top: 2px solid var(--fg); border-bottom: 0; font-weight: 650; position: sticky; bottom: 0; background: var(--card); }
+table.cap tfoot td.ours { background: #f1f8f5; }
+.row-edit { margin-left: .3rem; color: var(--muted); text-decoration: none; font-size: .8rem; }
+.hint { font-size: .8rem; color: var(--muted); margin: .5rem 0 0; }
+.linklike { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+dl.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem 1rem; margin: 0; }
+dl.pairs dt { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+dl.pairs dd { margin: .05rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+dl.pairs dd small { display: block; font-weight: 400; color: var(--muted); font-size: .75rem; }
+/* Fixed-size areas: they scroll when there is more */
+.scroll-tall { max-height: 30rem; overflow: auto; }
+.scroll-mid, .split #events-card .timeline, .split #documents-card .docs { max-height: 20rem; overflow: auto; }
+.scroll-short { max-height: 7.5rem; overflow: auto; }
+/* The ＋ Add menu */
+.add-menu { position: relative; }
+.add-menu > summary { list-style: none; }
+.add-menu > summary::before { content: none !important; }
+.add-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 300px; padding: .3rem; display: flex; flex-direction: column; }
+.add-menu-list a { padding: .45rem .7rem; border-radius: 6px; color: var(--fg); text-decoration: none; }
+.add-menu-list a:hover { background: var(--bg); }
+.add-menu-list a small { display: block; color: var(--muted); font-size: .78rem; }
+.col-resizer { cursor: col-resize; border-radius: 3px; background: transparent; touch-action: none; }
+.col-resizer:hover, .docs3.resizing .col-resizer { background: var(--accent-soft); }
+.docs3.resizing { user-select: none; }
+.docs3.resizing iframe { pointer-events: none; }
+@media (max-width: 900px) { .col-resizer { display: none; } }
+.docs li.doc-row { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.docs li.doc-row > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.docs li.doc-row > span { flex-shrink: 0; font-size: .85rem; }

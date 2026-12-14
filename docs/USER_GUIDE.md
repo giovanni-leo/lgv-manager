@@ -163,16 +163,18 @@ For several rounds, read the documents of the oldest first.
 The company page is the summary of everything we know about a company; its cards follow the company's phase.
 
 - **Pipeline company:** Overview, suggestions, Funding history, Investors, Activity and events, Documents, Contacts.
-- **Portfolio company:** Overview, **Financing rounds and our position**, Company, Governance and reporting, Investors, Cap table today, Activity and events, Documents, Contacts, Reports and minutes.
+- **Portfolio company:** a row of key figures (invested, value today, multiple and IRR, our stake, cash and runway, next event), then two columns. Main column: **Capital and our position**, Activity and events, Documents, suggestions from Claude. Side column: Company, Figures, Governance, People (management, board and every other contact).
 
-**Financing rounds and our position** is one table for the whole history of the company in the fund:
+**＋ Add** (top right) gathers every way to add something: a financing round, a past round, a note or meeting, a document, figures, a valuation, a person, the cap table read from documents by Claude, a follow-on deal.
 
-- one line per financing round of the company, **with or without us**: date, amount raised, post-money and lead investor. The rounds we did not join are shown in grey with *not joined*: they explain how our stake was diluted;
-- in the shaded columns, our part: what **we put in** (in the fund's currency), **what we got** (shares and class, or the instrument such as a convertible loan) and **our stake after** the round, fully diluted (marked ≈ for a company followed in simple detail);
-- an investment without a round (e.g. a position imported from the fund's books) and each sale get a line of their own at their date;
-- the last line, **Today**: total invested, value of our stake, multiple, IRR and current stake.
+**Capital and our position** is one table for the capital of the company and our part in it, read from top to bottom like its history:
 
-*Record a round* adds a round with our investment (or a round we did not join); *Add a past round* adds an older round by hand. Click a round's *edit* or our shares to correct them.
+- one line per **layer of the capital**, in order of time: founders' common shares, each financing round, convertible loans, the option pool (common shares and option pool only in full detail);
+- for each round: date, price per share, post-money, shares of the class today, terms (liquidation preference), lead investor and amount raised. Rounds we did not join are in grey with *not joined*: they explain the dilution;
+- in the green columns, our part: what **we put in** (in the fund's currency), **our shares** and **our stake after** each round (≈ for a company followed in simple detail);
+- the last line, **Total, fully diluted**: all the shares, our total invested, our shares and our stake today.
+
+Two more tabs in the same card: **If the company is sold** (what we receive at a given sale price, with the preferences of each class; full detail only) and **Co-investors**. Long lists (activity, documents, people) keep a fixed height and scroll.
 
 | Card | What it shows |
 | --- | --- |

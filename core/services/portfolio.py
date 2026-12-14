@@ -313,9 +313,7 @@ def timeline(company=None, deal=None, limit=30):
             if when:
                 items.append({"date": when, "kind": _("Milestone"), "code": "milestone",
                               "title": f"{m.title} ({m.get_status_display()})", "obj": m})
-        for v in company.valuations.all():
-            items.append({"date": v.valuation_date, "kind": _("Valuation"), "code": "valuation",
-                          "title": v.get_method_display(), "obj": v})
+        # Valuations are not events: they are in the capital table and the figures of the company page.
     items.sort(key=lambda x: x["date"], reverse=True)
     return items[:limit]
 

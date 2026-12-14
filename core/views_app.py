@@ -24,7 +24,7 @@ from .sections import SECTIONS, formfield
 from .services.exit import exit_analysis
 from .services.people import sort_people
 from .services.pipeline import pipeline_twin
-from .services.round_history import history as round_history
+from .services.round_history import capital as capital_rows, history as round_history
 from .services.reports import portfolio_report_statuses, report_status
 from .services.ownership import consistency_warnings
 from .services.portfolio import (company_summary, deal_summary, known_investors, portfolio_totals,
@@ -164,6 +164,7 @@ def company_context(request, company):
         "show_portfolio": show_portfolio,
         "fund_positions": _fund_positions(company),
         "history": round_history(company, active_fund(request)) if show_portfolio else [],
+        "capital": capital_rows(company, active_fund(request)) if show_portfolio else [],
         "colleagues": colleagues(),
         "report_st": report_status(company, timezone.localdate()) if company.status == Company.Status.PORTFOLIO
         else None,

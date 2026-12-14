@@ -228,7 +228,7 @@ class CapTableJobTests(TestCase):
     def test_buttons(self):
         Company.objects.filter(pk=self.co.pk).update(status="portfolio")
         ShareClass.objects.create(company=self.co, name="Common", is_common=True)
-        self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), "Read from documents")
+        self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), "Cap table from documents")
 
 
 class SchemaSizeTests(TestCase):
