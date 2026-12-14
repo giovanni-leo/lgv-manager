@@ -1,6 +1,8 @@
 """Deal pipeline."""
 
 from django.db import models, transaction
+
+from core.scoping import FundScopedManager
 from django.db.models import Q
 from django.db.models.functions import Now
 from django.utils import timezone
@@ -35,13 +37,15 @@ FUND_REQUIRED_STAGES = {DealStage.FIRST_MEETING, DealStage.ANALYSIS, DealStage.D
 
 
 class Deal(models.Model):
+    objects = FundScopedManager("fund")
+
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="deals",
                                 verbose_name=_("company"))
     stage = models.TextField(_("stage"), choices=DealStage.choices,
                              default=DealStage.SOURCED, db_default=DealStage.SOURCED)
-    fund = models.ForeignKey("InvestingEntity", on_delete=models.SET_NULL, null=True, blank=True,
+    fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True, editable=False,
                              related_name="deals", verbose_name=_("fund"),
-                             help_text=_("The fund that follows this deal. Needed from the Qualified stage on."))
+                             help_text=_("Each fund has its own pipeline."))
     source_contact = models.ForeignKey(Contact, on_delete=models.SET_NULL, null=True, blank=True,
                                        related_name="sourced_deals", verbose_name=_("source contact"))
     source_note = models.TextField(_("source note"), blank=True, null=True)
@@ -85,6 +89,10 @@ class Deal(models.Model):
 
     def save(self, *args, **kwargs):
         """Persist the deal and log every stage change in deal_stage_history."""
+        if self.fund_id is None:
+            from core.scoping import default_fund
+
+            self.fund = self.company.fund if self.company_id and self.company.fund_id else default_fund()
         with transaction.atomic():
             previous = getattr(self, "_loaded_stage", None)
             if not self._state.adding and previous is None:
@@ -101,6 +109,8 @@ class Deal(models.Model):
 
 
 class DealStageHistory(models.Model):
+    objects = FundScopedManager("deal__fund")
+
     deal = models.ForeignKey(Deal, on_delete=models.CASCADE, related_name="stage_history",
                              verbose_name=_("deal"))
     from_stage = models.TextField(_("from stage"), choices=DealStage.choices, blank=True, null=True)
@@ -126,6 +136,9 @@ class DealStageHistory(models.Model):
 
 class RoundParticipant(models.Model):
     """Who else is in the round, and how far along they are."""
+
+    objects = FundScopedManager("deal__fund")
+
 
     class Role(models.TextChoices):
         LEAD = "lead", _("Lead")

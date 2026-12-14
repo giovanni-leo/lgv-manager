@@ -2,6 +2,8 @@
 
 from django.conf import settings
 from django.db import models
+
+from core.scoping import FundScopedManager, default_fund
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
@@ -31,6 +33,9 @@ class InvestingEntity(models.Model):
     base_currency = currency_field(verbose_name=_("fund currency"),
                                    help_text=_("Totals of this fund are shown in this currency."))
     notes = models.TextField(_("notes"), blank=True, null=True)
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="funds",
+                                     verbose_name=_("people who see this fund"),
+                                     help_text=_("Administrators see every fund."))
 
     class Meta:
         db_table = "investing_entities"
@@ -67,6 +72,8 @@ class ReportingFrequency(models.TextChoices):
 
 
 class Company(models.Model):
+    objects = FundScopedManager("fund")
+
     class Status(models.TextChoices):
         PROSPECT = "prospect", _("Prospect")
         PORTFOLIO = "portfolio", _("Portfolio")
@@ -74,6 +81,8 @@ class Company(models.Model):
         WRITTEN_OFF = "written_off", _("Written off")
         ARCHIVED = "archived", _("Archived")
 
+    fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True, editable=False,
+                             related_name="companies", verbose_name=_("fund"))
     name = models.TextField(_("name"))
     legal_name = models.TextField(_("legal name"), blank=True, null=True)
     aliases = models.TextField(_("other names"), blank=True, null=True,
@@ -136,6 +145,11 @@ class Company(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        if self.fund_id is None:
+            self.fund = default_fund()
+        super().save(*args, **kwargs)
+
     @property
     def is_simple(self):
         """True for a company tracked by our position and its rounds only: no totals per class are recorded.
@@ -147,6 +161,9 @@ class Company(models.Model):
 class CoInvestor(models.Model):
     """Another investor in a round: a VC, a strategic (corporate) investor, an angel..."""
 
+    objects = FundScopedManager("fund")
+
+
     class Kind(models.TextChoices):
         VC = "vc", _("VC")
         STRATEGIC = "strategic", _("Strategic")
@@ -155,7 +172,9 @@ class CoInvestor(models.Model):
         PUBLIC = "public", _("Public funding")
         OTHER = "other", _("Other")
 
-    name = models.TextField(_("name"), unique=True)
+    fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True, editable=False,
+                             related_name="+", verbose_name=_("fund"))
+    name = models.TextField(_("name"))
     kind = models.TextField(_("type"), choices=Kind.choices, default=Kind.VC, db_default=Kind.VC)
     website = models.TextField(_("website"), blank=True, null=True)
     city = models.TextField(_("city"), blank=True, null=True)
@@ -171,13 +190,23 @@ class CoInvestor(models.Model):
                 condition=Q(kind__in=["vc", "strategic", "angel", "family_office", "public", "other"]),
                 name="co_investors_kind_check",
             ),
+            models.UniqueConstraint(fields=["fund", "name"], name="co_investors_fund_name_key"),
         ]
 
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        if self.fund_id is None:
+            self.fund = default_fund()
+        super().save(*args, **kwargs)
+
 
 class Contact(models.Model):
+    objects = FundScopedManager("fund")
+
+    fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True, editable=False,
+                             related_name="+", verbose_name=_("fund"))
     full_name = models.TextField(_("full name"))
     email = models.TextField(_("email"), blank=True, null=True)
     phone = models.TextField(_("phone"), blank=True, null=True)
@@ -197,6 +226,11 @@ class Contact(models.Model):
 
     def __str__(self):
         return self.full_name
+
+    def save(self, *args, **kwargs):
+        if self.fund_id is None:
+            self.fund = self.company.fund if self.company_id else default_fund()
+        super().save(*args, **kwargs)
 
 
 class FxRate(models.Model):

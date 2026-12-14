@@ -73,8 +73,6 @@ class NewDealForm(forms.Form):
     currency = forms.ChoiceField(choices=Deal._meta.get_field("currency").choices, initial="CHF")
     deadline = forms.DateField(required=False, widget=IsoDateInput())
     source_contact = forms.ModelChoiceField(queryset=Contact.objects.all(), required=False)
-    fund = forms.ModelChoiceField(queryset=InvestingEntity.objects.all(), required=False,
-                                  help_text="Needed from the Qualified stage on.")
 
     def clean(self):
         data = super().clean()
@@ -203,9 +201,6 @@ def _section_context(request, kind, obj):
 @permission_required("core.view_deal", raise_exception=True)
 def pipeline(request):
     deals = Deal.objects.select_related("company", "fund").prefetch_related("participants__co_investor")
-    fund = active_fund(request)
-    if fund:                          # deals of the fund, and the new ones that have no fund yet
-        deals = deals.filter(Q(fund=fund) | Q(fund__isnull=True))
     deals = list(deals.order_by("deadline", "next_step_due", "-opened_on"))
     columns = [{"stage": s, "deals": [d for d in deals if d.stage == s.value]} for s in FUNNEL_STAGES]
     parked = [{"stage": s, "deals": [d for d in deals if d.stage == s.value]}
@@ -233,7 +228,7 @@ def deal_new(request):
             deal = Deal.objects.create(
                 company=company, round_name=data["round_name"] or None, round_size=data["round_size"],
                 pre_money=data["pre_money"], proposed_ticket=data["proposed_ticket"], currency=data["currency"],
-                deadline=data["deadline"], source_contact=data["source_contact"], fund=data["fund"])
+                deadline=data["deadline"], source_contact=data["source_contact"], fund=company.fund)
         return redirect("deal_detail", pk=deal.pk)
     return render(request, "app/deal/new.html", {"form": form, "ai_enabled": settings.AI_ENABLED})
 
@@ -326,17 +321,15 @@ def interaction_add(request):
 def portfolio(request):
     show = request.GET.get("show", "active")
     statuses = ["portfolio"] if show == "active" else ["portfolio", "exited", "written_off"]
-    selected = active_fund(request)
-    funds = [selected] if selected else list(InvestingEntity.objects.all())
+    fund = active_fund(request)
     sections = []
-    for fund in funds:                # one section per fund: each in its own currency, never mixed
+    if fund:
         companies = (Company.objects.filter(status__in=statuses)
-                     .filter(Q(investments__entity=fund) | Q(realizations__entity=fund)).distinct().order_by("name"))
+                     .filter(Q(investments__isnull=False) | Q(realizations__isnull=False)).distinct().order_by("name"))
         summaries = [company_summary(c, fund=fund) for c in companies]
-        if summaries or selected:
-            sections.append({"fund": fund, "summaries": summaries, "totals": portfolio_totals(summaries),
-                             "ccy": fund.base_currency})
-    if not funds:                     # no fund set up yet: everything in CHF, as before
+        sections.append({"fund": fund, "summaries": summaries, "totals": portfolio_totals(summaries),
+                         "ccy": fund.base_currency})
+    else:                             # no fund set up yet: everything in CHF, as before
         summaries = [company_summary(c) for c in Company.objects.filter(status__in=statuses).order_by("name")]
         sections.append({"fund": None, "summaries": summaries, "totals": portfolio_totals(summaries), "ccy": "CHF"})
     return render(request, "app/portfolio.html", {"sections": sections, "show": show})

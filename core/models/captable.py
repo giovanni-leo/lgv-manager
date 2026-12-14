@@ -11,6 +11,8 @@ Integrity rules that the database enforces beyond plain foreign keys:
 
 from django.core.exceptions import ValidationError
 from django.db import models
+
+from core.scoping import FundScopedManager
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
@@ -20,6 +22,8 @@ from .pipeline import Deal
 
 
 class ShareClass(models.Model):
+    objects = FundScopedManager("company__fund")
+
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="share_classes",
                                 verbose_name=_("company"))
     name = models.TextField(_("name"), help_text=_("e.g. Common, Series A, Series B"))
@@ -57,6 +61,12 @@ class ShareClass(models.Model):
         return f"{self.company.name} – {self.name}" if self.company_id else self.name
 
 
+def _check_fund(obj, errors):
+    """Each fund is a separate space: a company's money can only be the money of its fund."""
+    if obj.company_id and obj.entity_id and obj.company.fund_id and obj.company.fund_id != obj.entity_id:
+        errors["entity"] = _("This company belongs to another fund.")
+
+
 def _check_class_company(obj, errors):
     if obj.share_class_id and obj.company_id and obj.share_class.company_id != obj.company_id:
         errors["share_class"] = _("The share class belongs to another company.")
@@ -72,6 +82,9 @@ class ShareEvent(models.Model):
     informative (filled in automatically); the ownership functions derive the
     effect from ``split_ratio``.
     """
+
+    objects = FundScopedManager("company__fund")
+
 
     class Type(models.TextChoices):
         ISSUANCE = "issuance", _("Issuance")
@@ -157,6 +170,9 @@ class OptionPool(models.Model):
     the company, mine included.
     """
 
+    objects = FundScopedManager("company__fund")
+
+
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="option_pools",
                                 verbose_name=_("company"))
     as_of = models.DateField(_("as of"))
@@ -185,6 +201,8 @@ class OptionPool(models.Model):
 
 
 class Investment(models.Model):
+    objects = FundScopedManager("company__fund")
+
     class Instrument(models.TextChoices):
         EQUITY = "equity", _("Equity")
         CONVERTIBLE_LOAN = "convertible_loan", _("Convertible loan")
@@ -258,11 +276,19 @@ class Investment(models.Model):
                 errors["share_class"] = _("Equity investments need a share class.")
         if self.deal_id and self.company_id and self.deal.company_id != self.company_id:
             errors["deal"] = _("The deal belongs to another company.")
+        _check_fund(self, errors)
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        if not self.entity_id and self.company_id and self.company.fund_id:
+            self.entity = self.company.fund
+        super().save(*args, **kwargs)
+
 
 class ConvertibleTerms(models.Model):
+    objects = FundScopedManager("investment__company__fund")
+
     investment = models.OneToOneField(Investment, on_delete=models.CASCADE, primary_key=True,
                                       related_name="convertible_terms", verbose_name=_("investment"))
     interest_rate = models.DecimalField(_("interest rate"), max_digits=6, decimal_places=4, null=True, blank=True,
@@ -290,6 +316,8 @@ class ConvertibleTerms(models.Model):
 
 
 class Realization(models.Model):
+    objects = FundScopedManager("company__fund")
+
     class Kind(models.TextChoices):
         SALE = "sale", _("Sale")
         DIVIDEND = "dividend", _("Dividend")
@@ -336,11 +364,14 @@ class Realization(models.Model):
         _check_class_company(self, errors)
         if self.shares_sold and not self.share_class_id:
             errors["share_class"] = _("Say which share class was sold.")
+        _check_fund(self, errors)
         if errors:
             raise ValidationError(errors)
 
 
 class Valuation(models.Model):
+    objects = FundScopedManager("company__fund")
+
     class Method(models.TextChoices):
         ROUND = "round", _("Financing round")
         OFFER = "offer", _("Offer")

@@ -49,6 +49,19 @@ class Command(BaseCommand):
             n_inv = investments.update(entity=target)
             n_real = realizations.update(entity=target)
             n_deal = deals.update(fund=target)
+            from core.models import CoInvestor, Company, Contact, Document, FundReport, InboundEmail
+
+            for model in (Company, Contact, Document, InboundEmail, FundReport):
+                model.objects.filter(fund=source).update(fund=target)
+            for inv in CoInvestor.objects.filter(fund=source):      # same name in both: keep the target's
+                twin = CoInvestor.objects.filter(fund=target, name=inv.name).first()
+                if twin is None:
+                    inv.fund = target
+                    inv.save(update_fields=["fund"])
+                else:
+                    for rel in ("participations", "funding_rounds", "contacts"):
+                        getattr(inv, rel).update(co_investor=twin)
+                    inv.delete()
             source.delete()
         self.stdout.write(self.style.SUCCESS(
             f"Done: {n_inv} investment(s), {n_real} realization(s) and {n_deal} deal(s) moved to {target.label}; "

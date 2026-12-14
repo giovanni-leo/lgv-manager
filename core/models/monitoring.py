@@ -2,6 +2,8 @@
 
 from django.conf import settings
 from django.db import models
+
+from core.scoping import FundScopedManager
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
@@ -11,6 +13,8 @@ from .pipeline import Deal
 
 
 class CompanyMetric(models.Model):
+    objects = FundScopedManager("company__fund")
+
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="metrics",
                                 verbose_name=_("company"))
     as_of = models.DateField(_("as of"))
@@ -38,6 +42,8 @@ class CompanyMetric(models.Model):
 
 
 class Milestone(models.Model):
+    objects = FundScopedManager("company__fund")
+
     class Category(models.TextChoices):
         REGULATORY = "regulatory", _("Regulatory")
         CLINICAL = "clinical", _("Clinical")
@@ -97,6 +103,8 @@ class Milestone(models.Model):
 
 
 class Interaction(models.Model):
+    objects = FundScopedManager("company__fund", "deal__fund")
+
     class Kind(models.TextChoices):
         MEETING = "meeting", _("Meeting")
         BOARD = "board", _("Board meeting")
@@ -137,6 +145,9 @@ class Interaction(models.Model):
 
 class ReportRequest(models.Model):
     """Our request to a company for its periodic report, prepared by the app and sent by the champion."""
+
+    objects = FundScopedManager("company__fund")
+
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="report_requests",
                                 verbose_name=_("company"))

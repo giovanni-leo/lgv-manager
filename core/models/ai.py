@@ -2,6 +2,8 @@
 
 from django.conf import settings
 from django.db import models
+
+from core.scoping import FundScopedManager
 from django.db.models import Q
 from django.db.models.functions import Now
 from django.utils import timezone
@@ -13,6 +15,9 @@ from .pipeline import Deal
 
 class InboundEmail(models.Model):
     """An email sent to the fund's intake mailbox (or uploaded as .eml)."""
+
+    objects = FundScopedManager("fund")
+
 
     class Status(models.TextChoices):
         RECEIVED = "received", _("Received")
@@ -35,6 +40,9 @@ class InboundEmail(models.Model):
                              related_name="inbound_emails", verbose_name=_("deal"))
     summary = models.TextField(_("summary"), blank=True, null=True)
     note = models.TextField(_("processing note"), blank=True, null=True)
+    fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True,
+                             related_name="+", verbose_name=_("fund"),
+                             help_text=_("Taken from the address it was sent to (e.g. mailbox+LGV2@…)."))
 
     class Meta:
         db_table = "inbound_emails"
@@ -54,6 +62,9 @@ class InboundEmail(models.Model):
 
 class AiJob(models.Model):
     """A unit of work for the background worker that calls Claude."""
+
+    objects = FundScopedManager("company__fund", "deal__fund", "inbound_email__fund")
+
 
     class Kind(models.TextChoices):
         WEB_RESEARCH = "web_research", _("Web research")
@@ -115,6 +126,9 @@ class AiJob(models.Model):
 
 class Suggestion(models.Model):
     """One proposed change, waiting for a person to accept or reject it."""
+
+    objects = FundScopedManager("company__fund", "deal__fund")
+
 
     class Target(models.TextChoices):
         COMPANY_FIELD = "company_field", _("Company detail")

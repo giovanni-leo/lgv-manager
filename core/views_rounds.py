@@ -105,7 +105,7 @@ class SimpleRoundForm(forms.Form):
 
 
 def _simple_round_view(request, company, deal):
-    entities = list(InvestingEntity.objects.all()[:2])
+    entities = [company.fund] if company.fund_id else list(InvestingEntity.objects.all()[:2])
     initial = {"round_date": timezone.localdate(), "currency": "CHF",
                "entity": entities[0] if len(entities) == 1 else None}
     if deal:
@@ -124,7 +124,7 @@ def _simple_round_view(request, company, deal):
             price_per_share=d["price_per_share"], amount_raised=d["amount_raised"], pre_money=d["pre_money"],
             post_money=d["post_money"], fully_diluted=d["fully_diluted"], share_class=d["share_class"],
             new_class_name=d["new_class_name"] or "", our_shares=d["our_shares"], our_amount=d["our_amount"],
-            entity=d["entity"] or (entities[0] if len(entities) == 1 else None),
+            entity=company.fund or d["entity"] or (entities[0] if len(entities) == 1 else None),
             lead_investors=form.names(d["lead_investors"]), other_investors=form.names(d["other_investors"]),
             deal=deal, notes=d["notes"])
         try:
@@ -160,7 +160,7 @@ def record_round_view(request, company_pk):
     if company.is_simple:
         return _simple_round_view(request, company, deal)
     first_time = not ShareEvent.objects.filter(company=company).exists()
-    entities = list(InvestingEntity.objects.all()[:2])
+    entities = [company.fund] if company.fund_id else list(InvestingEntity.objects.all()[:2])
     initial = {"round_date": timezone.localdate(), "currency": "CHF",
                "entity": entities[0] if len(entities) == 1 else None,
                "ex_name_1": "Common", "ex_common_1": True}
@@ -187,7 +187,7 @@ def record_round_view(request, company_pk):
             share_class=d["share_class"], new_class_name=d["new_class_name"] or "",
             price_per_share=d["price_per_share"], currency=d["currency"], pre_money=d["pre_money"],
             our_shares=d["our_shares"], our_amount=d["our_amount"],
-            entity=d["entity"] or (entities[0] if len(entities) == 1 else None),
+            entity=company.fund or d["entity"] or (entities[0] if len(entities) == 1 else None),
             pool_size=d["pool_size"], warrants=d["warrants"],
             lead_investors=form.names(d["lead_investors"]), other_investors=form.names(d["other_investors"]),
             existing=[ExistingClass(d.get(f"ex_name_{i}") or "", d.get(f"ex_shares_{i}") or 0,

@@ -2,6 +2,8 @@
 
 from django.conf import settings
 from django.db import models
+
+from core.scoping import FundScopedManager
 from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -12,6 +14,9 @@ from .parties import Company, InvestingEntity
 
 class FundReport(models.Model):
     """What is written by hand for one quarter; the figures come from the portfolio."""
+
+    objects = FundScopedManager("fund")
+
 
     fund = models.ForeignKey(InvestingEntity, on_delete=models.CASCADE, related_name="reports",
                              verbose_name=_("fund"))
@@ -43,6 +48,9 @@ class FundReport(models.Model):
 
 class FundReportCompany(models.Model):
     """The update on one portfolio company in a quarterly report."""
+
+    objects = FundScopedManager("report__fund")
+
 
     report = models.ForeignKey(FundReport, on_delete=models.CASCADE, related_name="sections",
                                verbose_name=_("report"))

@@ -43,7 +43,9 @@ class Command(BaseCommand):
             self.stdout.write(self.style.NOTICE(f"Dry run: {len(report.positions)} position(s) read, nothing written. "
                                                 "Add --apply to import."))
             return
-        with transaction.atomic():
+        from core.scoping import in_fund
+
+        with transaction.atomic(), in_fund(target):        # the companies created belong to this fund
             imp.apply_import(report, target, path.rsplit("/", 1)[-1])
         self.stdout.write(self.style.SUCCESS(
             f"Imported: {report.created} investment(s) created, {report.updated} updated."))

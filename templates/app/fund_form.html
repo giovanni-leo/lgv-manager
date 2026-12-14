@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% if fund %}{{ fund.code }}{% else %}{% translate "New fund" %}{% endif %}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'fund_list' %}">{% translate "Funds" %}</a></p>
+<h1>{% if fund %}{{ fund.name }}{% else %}{% translate "New fund" %}{% endif %}</h1>
+{% if not fund %}<p class="muted">{% translate "The new fund starts empty. Deals are added in its pipeline; companies enter its portfolio when a deal is invested. Emails for this fund go to the app mailbox with +short name in the address, e.g. mailbox+LGV2@gmail.com." %}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="notice">{{ form.non_field_errors }}</div>{% endif %}
+  {% for f in form %}<div class="field{% if f.errors %} has-error{% endif %}"><label><span>{{ f.label }}</span></label>{{ f }}{% if f.help_text %}<p class="muted small">{{ f.help_text }}</p>{% endif %}{{ f.errors }}</div>{% endfor %}
+  <div class="actions"><button class="btn primary" type="submit">{% if fund %}{% translate "Save" %}{% else %}{% translate "Create the fund" %}{% endif %}</button>
+    <a class="btn" href="{% url 'fund_list' %}">{% translate "Cancel" %}</a></div>
+</form>
+{% endblock %}

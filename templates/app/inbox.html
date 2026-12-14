@@ -8,7 +8,7 @@
     <header><h2>{% translate "Send an email" %}</h2></header>
     {% if not ai_enabled %}<p class="notice">{% translate "Claude is not configured: add ANTHROPIC_API_KEY to the .env file." %}</p>{% endif %}
     {% if mailbox %}
-    <p>{% translate "Forward emails about a company (with pitch deck, term sheet, reports attached) to" %} <strong>{{ mailbox }}</strong>.</p>
+    <p>{% translate "Forward emails about a company of this fund (with pitch deck, term sheet, reports attached) to" %} <strong>{{ fund_address|default:mailbox }}</strong>.</p>
     <p class="muted small">{% translate "Accepted senders" %}: {{ allowed|join:", "|default:"–" }}</p>
     {% else %}
     <p class="muted">{% translate "No intake mailbox is configured yet (MAIL_IMAP_* in .env). You can still upload an email saved as .eml." %}</p>
@@ -31,6 +31,14 @@
     </ol>
   </section>
 </div>
+{% if unrouted %}
+<section class="card" style="margin-top:1rem">
+  <header><h2>{% translate "Emails without a fund" %}</h2></header>
+  <p class="muted small">{% translate "Sent to the mailbox without +CODE in the address. Put each in the fund you are working in, or switch fund first." %}</p>
+  <ul class="docs">{% for e in unrouted %}<li>{{ e.received_at|date:"Y-m-d H:i" }} · {{ e.sender }} · <strong>{{ e.subject|default:"–" }}</strong>
+    <form method="post" action="{% url 'inbox_route' e.pk %}" class="inline">{% csrf_token %}<button class="btn small" type="submit">{% blocktranslate with code=active_fund.code %}Put in {{ code }}{% endblocktranslate %}</button></form></li>{% endfor %}</ul>
+</section>
+{% endif %}
 <section class="card" style="margin-top:1rem">
   <div class="table-scroll"><table class="list stack">
     <thead><tr><th>{% translate "Received" %}</th><th>{% translate "From" %}</th><th>{% translate "Subject" %}</th><th>{% translate "Status" %}</th><th>{% translate "Result" %}</th></tr></thead>

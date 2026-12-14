@@ -101,7 +101,29 @@ def parse_eml(raw):
     message_id = (msg.get("message-id") or "").strip() or f"<sha256-{hashlib.sha256(raw).hexdigest()}>"
     return {"message_id": message_id, "sender": sender, "authenticated": sender_authenticated(msg, sender),
             "subject": str(msg.get("subject", "")).strip(),
-            "sent_at": sent_at, "body": "\n".join(p for p in body_parts if p).strip(), "attachments": attachments}
+            "sent_at": sent_at, "body": "\n".join(p for p in body_parts if p).strip(), "attachments": attachments,
+            "fund": fund_from_message(msg)}
+
+
+def fund_from_message(msg):
+    """The fund an email is for: the +CODE in the address it was sent to (mailbox+LGV2@gmail.com).
+    With a single fund, that one. None when it cannot be told."""
+    from core.models import InvestingEntity
+
+    funds = list(InvestingEntity.objects.all())
+    if len(funds) == 1:
+        return funds[0]
+    by_code = {(f.code or "").lower(): f for f in funds if f.code}
+    headers = []
+    for name in ("delivered-to", "x-original-to", "to", "cc", "envelope-to"):
+        headers += [str(v) for v in msg.get_all(name, [])]
+    for _name, address in getaddresses(headers):
+        local = address.split("@", 1)[0].lower()
+        if "+" in local:
+            fund = by_code.get(local.split("+", 1)[1])
+            if fund:
+                return fund
+    return None
 
 
 def sender_allowed(address):
@@ -112,19 +134,20 @@ def sender_allowed(address):
                for entry in settings.MAIL_ALLOWED_SENDERS)
 
 
-def ingest_raw(raw, uploaded_by=None):
+def ingest_raw(raw, uploaded_by=None, fund=None):
     """Store an email and queue its analysis. Returns the InboundEmail (existing one if already received).
 
     Emails from the mailbox are only analysed when the sender is allowed; an email uploaded
     by a logged-in user is trusted.
     """
     info = parse_eml(raw)
-    existing = InboundEmail.objects.filter(message_id=info["message_id"]).first()
+    existing = InboundEmail._base_manager.filter(message_id=info["message_id"]).first()
     if existing:
         return existing
     with transaction.atomic():
         inbound = InboundEmail(message_id=info["message_id"], sender=info["sender"] or "unknown",
-                               subject=info["subject"][:500], received_at=timezone.now())
+                               subject=info["subject"][:500], received_at=timezone.now(),
+                               fund=fund or info["fund"])
         inbound.raw.save(f"{hashlib.sha256(raw).hexdigest()[:16]}.eml", ContentFile(raw), save=False)
         if uploaded_by is None and not sender_allowed(info["sender"]):
             inbound.status = InboundEmail.Status.REJECTED
@@ -140,8 +163,15 @@ def ingest_raw(raw, uploaded_by=None):
             with transaction.atomic():
                 inbound.save()
         except IntegrityError:  # received twice at the same time
-            return InboundEmail.objects.get(message_id=info["message_id"])
-        if inbound.status == InboundEmail.Status.RECEIVED:
+            return InboundEmail._base_manager.get(message_id=info["message_id"])
+        from core.models import InvestingEntity
+
+        if (inbound.status == InboundEmail.Status.RECEIVED and inbound.fund_id is None
+                and InvestingEntity.objects.exists()):
+            inbound.note = ("Sent without the fund in the address (mailbox+CODE@…): an administrator chooses "
+                            "the fund in Inbox.")
+            inbound.save(update_fields=["note"])
+        elif inbound.status == InboundEmail.Status.RECEIVED:
             AiJob.objects.create(kind=AiJob.Kind.EMAIL, inbound_email=inbound, requested_by=uploaded_by)
     return inbound
 

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Funds" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "Funds" %}</h1>
+  <a class="btn primary" href="{% url 'fund_new' %}">{% translate "New fund" %}</a></div>
+<p class="muted">{% translate "Each fund is a separate space: its own pipeline, companies, contacts, documents and reports. Nothing is shared between funds; a company in two funds has a page in each." %}</p>
+<div class="table-scroll card"><table class="list">
+  <thead><tr><th>{% translate "Fund" %}</th><th>{% translate "Currency" %}</th><th>{% translate "Who sees it" %}</th><th></th></tr></thead>
+  <tbody>{% for f in funds_all %}<tr><td><strong>{{ f.code }}</strong> {{ f.name }}</td><td>{{ f.base_currency }}</td>
+    <td>{% for u in f.members.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">{% translate "administrators only" %}</span>{% endfor %}</td>
+    <td><a class="btn small" href="{% url 'fund_edit' f.pk %}">{% translate "Edit" %}</a></td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">{% translate "No fund yet." %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

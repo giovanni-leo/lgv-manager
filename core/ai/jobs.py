@@ -69,7 +69,22 @@ def fail_stale_jobs(minutes=45):
         status=AiJob.Status.FAILED, finished_at=timezone.now(), error="Interrupted (worker restarted).")
 
 
+def job_fund(job):
+    for owner in (job.company, job.deal, job.inbound_email):
+        if owner is not None and owner.fund_id:
+            return owner.fund
+    return None
+
+
 def run_job(job):
+    """Run a job inside its fund: everything it reads or creates belongs to that fund."""
+    from core.scoping import in_fund
+
+    with in_fund(job_fund(job)):
+        return _run_job(job)
+
+
+def _run_job(job):
     try:
         if job.kind == AiJob.Kind.WEB_RESEARCH:
             run_research(job)

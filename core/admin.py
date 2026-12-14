@@ -101,8 +101,17 @@ def single_entity_id():
 class EntityFieldMixin:
     """With a single investing entity, fill it in automatically and keep it out of sight."""
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        fund = getattr(request, "fund", None)
+        if db_field.name == "entity" and fund is not None:      # money of this fund only
+            kwargs["queryset"] = db_field.related_model.objects.filter(pk=fund.pk)
+            kwargs["initial"] = fund.pk
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
     def get_changeform_initial_data(self, request):
         data = super().get_changeform_initial_data(request)
+        if getattr(request, "fund", None) is not None:
+            data.setdefault("entity", request.fund.pk)
         entity_id = single_entity_id()
         if entity_id:
             data.setdefault("entity", entity_id)

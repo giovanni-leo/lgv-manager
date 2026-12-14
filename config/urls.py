@@ -5,7 +5,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 from two_factor.urls import urlpatterns as tf_urls
 
-from core import funds, views, views_ai, views_app, views_documents, views_fund_reports, views_merge, views_reports, views_rounds
+from core import funds, views, views_ai, views_app, views_documents, views_fund_reports, views_funds, views_merge, views_reports, views_rounds
 from core.views_auth import FundQRGeneratorView, FundSetupView
 from core.admin_site import patch_admin_site
 
@@ -37,6 +37,9 @@ urlpatterns = [
     path("documents/", views_documents.documents, name="documents"),
     path("companies/<int:pk>/", views_app.company_detail, name="company_detail"),
     path("companies/<int:pk>/merge/", views_merge.company_merge, name="company_merge"),
+    path("funds/", views_funds.fund_list, name="fund_list"),
+    path("funds/new/", views_funds.fund_edit, name="fund_new"),
+    path("funds/<int:pk>/", views_funds.fund_edit, name="fund_edit"),
     path("reports/", views_reports.reports_overview, name="reports"),
     path("fund-reports/", views_fund_reports.fund_reports, name="fund_reports"),
     path("fund-reports/start/", views_fund_reports.fund_report_start, name="fund_report_start"),
@@ -58,4 +61,5 @@ urlpatterns = [
     path("suggestions/<int:pk>/<str:action>/", views_ai.suggestion_decide, name="suggestion_decide"),
     path("inbox/", views_ai.inbox, name="inbox"),
     path("inbox/<int:pk>/reprocess/", views_ai.inbox_reprocess, name="inbox_reprocess"),
+    path("inbox/<int:pk>/route/", views_ai.inbox_route, name="inbox_route"),
 ]

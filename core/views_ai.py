@@ -156,17 +156,48 @@ def inbox(request):
             if upload.size > (settings.MAIL_MAX_ATTACHMENT_MB + 10) * 1024 * 1024:
                 form.add_error("eml", "The file is too large.")
             else:
-                inbound = mail.ingest_raw(upload.read(), uploaded_by=request.user)
+                inbound = mail.ingest_raw(upload.read(), uploaded_by=request.user, fund=request.fund)
                 messages.success(request, f"Email “{inbound.subject or inbound.sender}” received: "
                                           "Claude is reading it, the result appears below in a minute or two.")
                 return redirect("inbox")
     emails = InboundEmail.objects.select_related("company", "deal").prefetch_related("jobs")[:100]
+    unrouted = []
+    if request.user.is_superuser and request.fund is not None:    # emails sent without +FUND in the address
+        from .scoping import in_fund
+
+        with in_fund(None):
+            unrouted = list(InboundEmail.objects.filter(fund__isnull=True).exclude(status="rejected")[:50])
     active = AiJob.objects.filter(kind=AiJob.Kind.EMAIL, status__in=["queued", "running"]).exists()
     return render(request, "app/inbox.html", {
         "form": form, "emails": emails, "active": active, "ai_enabled": settings.AI_ENABLED,
         "mailbox": settings.MAIL_IMAP_USER if mail.mailbox_configured() else None,
-        "allowed": settings.MAIL_ALLOWED_SENDERS, "assign_form": AssignCompanyForm(),
+        "allowed": settings.MAIL_ALLOWED_SENDERS, "assign_form": AssignCompanyForm(), "unrouted": unrouted,
+        "fund_address": _fund_address(request.fund),
     })
+
+
+def _fund_address(fund):
+    user = settings.MAIL_IMAP_USER or ""
+    if fund is None or not fund.code or "@" not in user:
+        return user
+    local, domain = user.split("@", 1)
+    return f"{local}+{fund.code}@{domain}"
+
+
+@require_POST
+def inbox_route(request, pk):
+    """An administrator puts an email sent without +FUND in the current fund and has it analysed."""
+    if not request.user.is_superuser or request.fund is None:
+        raise PermissionDenied
+    from .scoping import in_fund
+
+    with in_fund(None):
+        inbound = get_object_or_404(InboundEmail, pk=pk, fund__isnull=True)
+    inbound.fund, inbound.note, inbound.status = request.fund, None, InboundEmail.Status.RECEIVED
+    inbound.save(update_fields=["fund", "note", "status"])
+    AiJob.objects.create(kind=AiJob.Kind.EMAIL, inbound_email=inbound, requested_by=request.user)
+    messages.success(request, f"Email moved to {request.fund.code}: Claude is reading it.")
+    return redirect("inbox")
 
 
 @require_POST

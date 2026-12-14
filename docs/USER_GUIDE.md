@@ -186,13 +186,15 @@ To record a report received or a general assembly, add it in **Activity and even
 
 ## Funds
 
-The app manages several **funds** (today EFH in US dollars, LGV1 in Swiss francs and LGV2 in euros); each has its own currency and its own portfolio. Their names and currencies are set in **Data › Funds**.
+Each **fund** is a **separate space**: its own pipeline, companies, contacts, co-investors, documents, emails and reports. Nothing is shared between funds. A company in which two funds invest has a page in each fund, with its own documents.
 
-- The **fund bar** under the menu (EFH, LGV1, LGV2, *All funds*) chooses the fund you work on. **Home, Pipeline and Portfolio show only that fund**, and the page title says which. The first fund is selected until you choose another, and your choice is remembered. *All funds* shows one section per fund in Portfolio, each in its own currency; the amounts of different funds are never added together.
-- A **deal** belongs to a fund from the **Qualified** stage on. Choose the fund in the new-deal form, or in the **Round** card (*Edit*). If you move a deal to Qualified without a fund, the app asks you to choose one; if there is only one fund it is assigned automatically. New deals (stage *Sourced*) have no fund and are visible whichever fund is selected.
-- The **company page** shows the position of each fund in **Our position**: stake, invested, value, multiple and IRR, in the currency of the fund.
+- The **fund bar** under the menu shows the funds you may see; click one to work in it. Every page (Home, Pipeline, Portfolio, Reports, Documents, Inbox, Data) then shows only that fund.
+- **Who sees which fund** is decided by an administrator: fund bar › *Funds…* › *Edit* › *People who see this fund*. Administrators see every fund. Someone without any fund sees a page asking to contact an administrator.
+- **New fund** (administrators, *Funds…* › *New fund*): name, short name (e.g. LGV3), currency, optionally the Word model of the investor report. The new fund starts empty and opens at once.
+- **Deals** are created in the fund you are working in: each fund has its own pipeline.
+- **Emails** reach a fund through its address: the app mailbox with *+short name*, e.g. `lakegrowthventuresmanager+LGV2@gmail.com` (the Inbox page shows the address of the current fund). An email sent without it waits in the Inbox of administrators under *Emails without a fund*, with a button to put it in the fund in use.
 - **Exchange rates** are loaded every day by the app from the European Central Bank (CHF per unit of EUR and USD) and are used for any conversion, on the date of the transaction or the last working day before it. A rate typed in **Data › Exchange rates** is never replaced. For a bank transfer whose real rate you know, enter it on the investment: it takes precedence.
-- Funds whose companies are not tracked share by share (for example LGV1) hold **positions at the reported value**: investment type *Position at the value reported by the fund*, with the cost, the value reported by the fund and the date of that value. The value is updated by editing that investment (or importing the new report).
+- Funds whose companies are not tracked share by share (for example LGV1) hold **positions at the reported value**: investment type *Position at the value reported by the fund*, with the cost, the value reported by the fund and the date of that value.
 
 ### Pipeline cards and companies
 

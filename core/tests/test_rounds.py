@@ -115,6 +115,7 @@ class RecordRoundPageTests(TestCase):
     def test_viewer_cannot_record(self):
         viewer = User.objects.create_user("v", "v@example.com", "a-long-test-password")
         assign_role(viewer, "viewer")
+        self.fund.members.add(viewer)
         verified_client(self.client, viewer)
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertNotContains(self.client.get(f"/companies/{self.co.pk}/"), "Record a financing round")

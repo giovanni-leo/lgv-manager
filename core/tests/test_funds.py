@@ -4,9 +4,9 @@ from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
-from core.models import (Company, Deal, FxRate, InvestingEntity, Investment, Realization, ShareClass, ShareEvent,
+from core.models import (Company, Deal, Document, FxRate, InvestingEntity, Investment, Realization, ShareClass, ShareEvent,
                          Valuation)
 from core.services import ecb
 from core.services.fx import convert
@@ -103,116 +103,107 @@ class FundPositionTests(TestCase):
         self.assertAlmostEqual(float(e.realized_chf), 93 / 0.87735849, places=2)                          # CHF -> USD
 
 
-class FundPagesTests(TestCase):
+@override_settings(FUND_SCOPE_INCLUDE_UNASSIGNED=False)
+class FundSpaceTests(TestCase):
+    """Each fund is a closed space: its own pipeline, companies, documents; nothing in common."""
+
     def setUp(self):
+        from core.scoping import in_fund
+
         ecb.update(fetch=lambda url: ECB_XML)
         self.efh = fund("Efficient Frontier Holding SA", "EFH", "USD")
         self.lgv2 = fund("Lake Growth Ventures 2", "LGV2", "EUR")
         self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
         verified_client(self.client, self.user)
-        self.co = Company.objects.create(name="Field Medical", status="portfolio")
-        Investment.objects.create(company=self.co, entity=self.efh, invest_date=date(2026, 6, 1),
-                                  instrument="reported", amount=D("1000"), currency="USD", reported_value=D("1200"))
+        with in_fund(self.efh):
+            self.co = Company.objects.create(name="Field Medical", status="portfolio")
+            Investment.objects.create(company=self.co, invest_date=date(2026, 6, 1), instrument="reported",
+                                      amount=D("1000"), currency="USD", reported_value=D("1200"))
+            Deal.objects.create(company=Company.objects.create(name="AlphaDeal"), stage="due_diligence",
+                                round_name="A")
+        with in_fund(self.lgv2):
+            # The same company in the other fund is a separate record.
+            self.co2 = Company.objects.create(name="Field Medical", status="portfolio")
+            Investment.objects.create(company=self.co2, invest_date=date(2026, 7, 1), instrument="reported",
+                                      amount=D("500"), currency="EUR", reported_value=D("500"))
+            Deal.objects.create(company=Company.objects.create(name="BetaDeal"), stage="due_diligence",
+                                round_name="B")
 
-    def test_the_first_fund_is_shown_by_default_and_the_choice_is_remembered(self):
-        page = self.client.get("/portfolio/")
-        self.assertContains(page, '<button type="submit" name="fund" value="%d" class="pill on"' % self.efh.pk)
-        self.assertContains(page, "<h1>Portfolio <span")                        # the page says which fund it shows
-        self.assertContains(page, "USD 1&#x27;200")                             # EFH, in dollars
-        self.assertEqual(self.client.post("/fund/select/", {"fund": self.lgv2.pk, "next": "/portfolio/"})["Location"],
-                         "/portfolio/")
-        page = self.client.get("/portfolio/")
-        self.assertContains(page, '<button type="submit" name="fund" value="%d" class="pill on"' % self.lgv2.pk)
-        self.assertNotContains(page, "Field Medical")                          # LGV2 has no investments yet
-        self.client.post("/fund/select/", {"fund": "all"})
-        page = self.client.get("/portfolio/")
-        self.assertContains(page, "Field Medical")                              # all funds: one section per fund
-        self.assertContains(page, 'name="fund" value="all" class="pill pill-all on"')
+    def test_records_get_the_fund_they_are_created_in(self):
+        self.assertEqual((self.co.fund, self.co2.fund), (self.efh, self.lgv2))
+        self.assertEqual(Investment.objects.get(company=self.co).entity, self.efh)
+        self.assertEqual(Deal.objects.get(company__name="BetaDeal").fund, self.lgv2)
 
-    def test_home_shows_only_the_selected_fund(self):
-        from datetime import timedelta
+    def test_pages_show_only_the_fund_in_use(self):
+        page = self.client.get("/pipeline/")                                    # EFH first
+        self.assertContains(page, "AlphaDeal")
+        self.assertNotContains(page, "BetaDeal")
+        self.assertContains(self.client.get("/portfolio/"), "USD 1&#x27;200")
+        self.assertEqual(self.client.get(f"/companies/{self.co2.pk}/").status_code, 404)   # LGV2's record
+        self.assertEqual(self.client.post("/fund/select/", {"fund": self.lgv2.pk, "next": "/pipeline/"})["Location"],
+                         "/pipeline/")
+        page = self.client.get("/pipeline/")
+        self.assertContains(page, "BetaDeal")
+        self.assertNotContains(page, "AlphaDeal")
+        self.assertContains(self.client.get("/portfolio/"), "EUR 500")
+        self.assertEqual(self.client.get(f"/companies/{self.co.pk}/").status_code, 404)
+        self.assertNotContains(self.client.get("/portfolio/"), "All funds")
 
-        from django.utils import timezone
+    def test_people_see_only_the_funds_given_to_them(self):
+        from core.roles import assign_role
 
-        soon = timezone.localdate() + timedelta(days=5)
-        beta = Company.objects.create(name="BetaCo", status="portfolio")
-        Investment.objects.create(company=beta, entity=self.lgv2, invest_date=date(2026, 6, 1), instrument="reported",
-                                  amount=D("10"), currency="EUR", reported_value=D("10"))
-        from core.models import Interaction
+        toby = User.objects.create_user("toby", "t@example.com", "a-long-test-password")
+        assign_role(toby, "editor")
+        verified_client(self.client, toby)
+        self.assertEqual(self.client.get("/pipeline/").status_code, 403)       # no fund yet
+        self.lgv2.members.add(toby)
+        page = self.client.get("/pipeline/")
+        self.assertContains(page, "BetaDeal")
+        self.assertNotContains(page, "AlphaDeal")
+        self.client.post("/fund/select/", {"fund": self.efh.pk})                  # not his: ignored
+        self.assertNotContains(self.client.get("/pipeline/"), "AlphaDeal")
+        self.assertEqual(self.client.get("/funds/").status_code, 403)              # only administrators
 
-        Interaction.objects.create(company=self.co, kind="general_assembly", occurred_on=soon, summary="AGM Field")
-        Interaction.objects.create(company=beta, kind="board", occurred_on=soon, summary="Board BetaCo")
-        Deal.objects.create(company=Company.objects.create(name="AlphaDeal"), stage="due_diligence", fund=self.efh,
-                            deadline=soon, round_name="A")
-        Deal.objects.create(company=Company.objects.create(name="BetaDeal"), stage="due_diligence", fund=self.lgv2,
-                            deadline=soon, round_name="A")
-        Deal.objects.create(company=Company.objects.create(name="NewDeal"), stage="sourced", deadline=soon)
-        home = self.client.get("/")                                              # EFH by default
-        self.assertContains(home, "AGM Field")
-        self.assertContains(home, "AlphaDeal")
-        self.assertContains(home, "NewDeal")                                     # no fund yet: always visible
-        self.assertNotContains(home, "BetaDeal")
-        self.assertNotContains(home, "Board BetaCo")
-        self.client.post("/fund/select/", {"fund": self.lgv2.pk})
-        home = self.client.get("/")
-        self.assertContains(home, "BetaDeal")
-        self.assertContains(home, "Board BetaCo")
-        self.assertNotContains(home, "AlphaDeal")
-        self.assertNotContains(home, "AGM Field")
-        self.client.post("/fund/select/", {"fund": "all"})
-        home = self.client.get("/")
-        for text in ("AlphaDeal", "BetaDeal", "AGM Field", "Board BetaCo"):
-            self.assertContains(home, text)
-
-    def test_with_a_single_fund_there_is_no_selector(self):
-        self.lgv2.delete()
-        self.assertNotContains(self.client.get("/portfolio/"), 'class="fund-bar"')
+    def test_new_deal_and_new_fund(self):
+        self.client.post("/deals/new/", {"new_company": "OrthoFlex SA", "currency": "EUR"})
+        deal = Deal.objects.get(company__name="OrthoFlex SA")
+        self.assertEqual((deal.fund, deal.company.fund), (self.efh, self.efh))
+        response = self.client.post("/funds/new/", {"name": "Lake Growth Ventures 3", "code": "LGV3",
+                                                    "base_currency": "CHF", "notes": ""})
+        self.assertRedirects(response, "/")
+        lgv3 = InvestingEntity.objects.get(code="LGV3")
+        self.assertEqual(lgv3.kind, "fund")
+        page = self.client.get("/pipeline/")                                       # the new fund is open, empty
+        self.assertNotContains(page, "AlphaDeal")
+        self.assertNotContains(page, "OrthoFlex")
 
     def test_selector_ignores_unsafe_redirects_and_unknown_funds(self):
         response = self.client.post("/fund/select/", {"fund": "9999", "next": "https://evil.example/"})
         self.assertEqual(response["Location"], "/")
 
-    def test_pipeline_shows_the_fund_and_filters_by_it(self):
-        Deal.objects.create(company=Company.objects.create(name="Alpha"), stage="due_diligence", fund=self.efh)
-        Deal.objects.create(company=Company.objects.create(name="Beta"), stage="due_diligence", fund=self.lgv2)
-        Deal.objects.create(company=Company.objects.create(name="Gamma"), stage="sourced")           # no fund yet
-        self.client.post("/fund/select/", {"fund": "all"})
-        page = self.client.get("/pipeline/")
-        self.assertContains(page, "Alpha")
-        self.assertContains(page, "Beta")
-        self.client.post("/fund/select/", {"fund": self.efh.pk})
-        page = self.client.get("/pipeline/")
-        self.assertContains(page, "Alpha")
-        self.assertContains(page, "Gamma")
-        self.assertNotContains(page, "Beta")
+    def test_documents_belong_to_their_fund(self):
+        from core.scoping import in_fund
 
-    def test_deal_needs_a_fund_from_qualified_on(self):
-        deal = Deal.objects.create(company=Company.objects.create(name="Alpha"), stage="sourced")
-        response = self.client.post(f"/deals/{deal.pk}/stage/", {"stage": "first_meeting"}, follow=False)
-        deal.refresh_from_db()
-        self.assertEqual(deal.stage, "sourced")                                  # two funds: a choice is needed
-        self.assertEqual(response["HX-Refresh"], "true")
-        deal.fund = self.lgv2
-        deal.save()
-        self.client.post(f"/deals/{deal.pk}/stage/", {"stage": "first_meeting"})
-        deal.refresh_from_db()
-        self.assertEqual(deal.stage, "first_meeting")
+        from .test_documents import make_document, tiny_pdf
 
-    def test_with_a_single_fund_it_is_assigned_automatically(self):
-        self.lgv2.delete()
-        deal = Deal.objects.create(company=Company.objects.create(name="Alpha"), stage="sourced")
-        self.client.post(f"/deals/{deal.pk}/stage/", {"stage": "first_meeting"})
-        deal.refresh_from_db()
-        self.assertEqual((deal.stage, deal.fund), ("first_meeting", self.efh))
+        with in_fund(self.efh):
+            make_document(self.co, "a.pdf", tiny_pdf("a"), title="Field SPA EFH")
+        with in_fund(self.lgv2):
+            doc = make_document(self.co2, "b.pdf", tiny_pdf("b"), title="Field SPA LGV2")
+        titles = sorted(d.title for d in self.client.get("/documents/").context["page"])
+        self.assertEqual(titles, ["Field SPA EFH"])
+        self.assertEqual(self.client.get(doc.file.url).status_code, 404)          # the other fund's file
 
-    def test_company_page_lists_the_position_of_each_fund(self):
-        page = self.client.get(f"/companies/{self.co.pk}/")
-        self.assertContains(page, "EFH")
-        self.assertContains(page, "USD 1&#x27;200")
+    def test_email_goes_to_the_fund_in_its_address(self):
+        from email.message import EmailMessage
 
-    def test_new_deal_form_has_a_fund_field(self):
-        self.client.post("/deals/new/", {"new_company": "OrthoFlex SA", "currency": "EUR", "fund": self.lgv2.pk})
-        self.assertEqual(Deal.objects.get().fund, self.lgv2)
+        from core.ai import mail
+
+        msg = EmailMessage()
+        msg["To"] = "intake+lgv2@gmail.com"
+        self.assertEqual(mail.fund_from_message(msg), self.lgv2)
+        msg.replace_header("To", "intake@gmail.com")
+        self.assertIsNone(mail.fund_from_message(msg))
 
 
 class SetupFundsTests(TestCase):
@@ -237,38 +228,6 @@ class SetupFundsTests(TestCase):
         self.assertEqual((inv.entity, deal.fund, sourced.fund), (old, old, None))
         call_command("setup_funds", stdout=__import__("io").StringIO())                      # again: nothing changes
         self.assertEqual(InvestingEntity.objects.filter(code__isnull=False).count(), 3)
-
-
-class FundDocumentsTests(TestCase):
-    def setUp(self):
-        from .test_documents import make_document, tiny_pdf
-
-        self.efh = fund("Efficient Frontier Holding SA", "EFH", "USD")
-        self.lgv2 = fund("Lake Growth Ventures 2", "LGV2", "EUR")
-        verified_client(self.client, User.objects.create_superuser("g", "g@example.com", "a-long-test-password"))
-        field = Company.objects.create(name="Field Medical", status="portfolio")
-        Investment.objects.create(company=field, entity=self.efh, invest_date=date(2026, 6, 1), instrument="spv",
-                                  amount=D(10), currency="USD")
-        beta = Company.objects.create(name="BetaCo", status="portfolio")
-        Investment.objects.create(company=beta, entity=self.lgv2, invest_date=date(2026, 6, 1), instrument="spv",
-                                  amount=D(10), currency="EUR")
-        new = Company.objects.create(name="NewCo")                                 # no fund yet
-        make_document(field, "a.pdf", tiny_pdf("a"), title="Field SPA")
-        make_document(beta, "b.pdf", tiny_pdf("b"), title="Beta SPA")
-        make_document(new, "c.pdf", tiny_pdf("c"), title="New deck")
-
-    def titles(self):
-        return sorted(d.title for d in self.client.get("/documents/").context["page"])
-
-    def test_documents_follow_the_selected_fund(self):
-        self.assertEqual(self.titles(), ["Field SPA", "New deck"])                 # EFH by default + companies without fund
-        page = self.client.get("/documents/")
-        self.assertContains(page, "<h1>Documents <span")
-        self.assertNotContains(page, ">BetaCo</option>")                          # not in the company filter either
-        self.client.post("/fund/select/", {"fund": self.lgv2.pk})
-        self.assertEqual(self.titles(), ["Beta SPA", "New deck"])
-        self.client.post("/fund/select/", {"fund": "all"})
-        self.assertEqual(self.titles(), ["Beta SPA", "Field SPA", "New deck"])
 
 
 class MergeFundsTests(TestCase):
@@ -331,3 +290,50 @@ class AppNameTests(TestCase):
         page = self.client.get("/")
         self.assertContains(page, '<a class="brand" href="/">VC Manager</a>', html=True)
         self.assertContains(page, "<title>VC Manager</title>")
+
+
+class SplitFundsTests(TestCase):
+    def test_company_in_two_funds_is_split_with_its_data(self):
+        import io
+
+        from django.core.management import call_command
+
+        from core.models import CoInvestor, Contact, FundingRound, FundingRoundInvestor
+
+        from .test_documents import make_document, tiny_pdf
+
+        efh, lgv2 = fund("EFH fund", "EFH", "USD"), fund("LGV2 fund", "LGV2", "EUR")
+        co = Company.objects.create(name="Field Medical", status="portfolio")
+        cls = ShareClass.objects.create(company=co, name="Series B", currency="USD")
+        Investment.objects.create(company=co, entity=efh, share_class=cls, invest_date=date(2026, 6, 1),
+                                  instrument="equity", shares=10, amount=D(10), currency="USD")
+        Investment.objects.create(company=co, entity=lgv2, share_class=cls, invest_date=date(2026, 7, 1),
+                                  instrument="equity", shares=20, amount=D(20), currency="EUR")
+        Contact.objects.create(full_name="Anna CEO", company=co)
+        vc = CoInvestor.objects.create(name="Big VC")
+        rnd = FundingRound.objects.create(company=co, round_name="Series B")
+        FundingRoundInvestor.objects.create(funding_round=rnd, co_investor=vc)
+        make_document(co, "spa.pdf", tiny_pdf("spa"), title="SPA")
+        new = Company.objects.create(name="NewCo")
+        for model in (Company, Contact, CoInvestor, Document):
+            model.objects.update(fund=None)
+        out = io.StringIO()
+        with self.assertRaises(Exception):
+            call_command("split_funds", stdout=out)                             # NewCo needs --default
+        call_command("split_funds", default="LGV2", stdout=out)
+        self.assertIsNone(Company.objects.get(pk=co.pk).fund)                    # dry run
+        call_command("split_funds", default="LGV2", apply=True, stdout=out)
+        a, b = Company.objects.filter(name="Field Medical").order_by("pk")
+        self.assertEqual((a.fund, b.fund), (efh, lgv2))
+        self.assertEqual(list(a.investments.values_list("entity__code", flat=True)), ["EFH"])
+        self.assertEqual(list(b.investments.values_list("entity__code", flat=True)), ["LGV2"])
+        self.assertEqual(b.investments.get().share_class.company, b)
+        self.assertEqual([c.fund for c in Contact.objects.filter(full_name="Anna CEO").order_by("pk")], [efh, lgv2])
+        docs = Document.objects.filter(title="SPA").order_by("pk")
+        self.assertEqual([d.fund for d in docs], [efh, lgv2])
+        self.assertNotEqual(docs[0].file.name, docs[1].file.name)
+        self.assertEqual(sorted(CoInvestor.objects.filter(name="Big VC").values_list("fund__code", flat=True)),
+                         ["EFH", "LGV2"])
+        self.assertEqual(Company.objects.get(pk=new.pk).fund, lgv2)
+        call_command("split_funds", default="LGV2", apply=True, stdout=out)     # again: nothing to do
+        self.assertEqual(Company.objects.filter(name="Field Medical").count(), 2)

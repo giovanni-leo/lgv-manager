@@ -17,3 +17,4 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 MIDDLEWARE = [m for m in MIDDLEWARE if not m.startswith("whitenoise")]  # noqa: F405
 LOGGING = {"version": 1, "disable_existing_loggers": False,
            "loggers": {"django.request": {"level": "CRITICAL"}}}
+FUND_SCOPE_INCLUDE_UNASSIGNED = True   # most tests create records before any fund; scoping has its own tests

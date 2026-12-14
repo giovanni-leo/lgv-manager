@@ -1,6 +1,8 @@
 """Financing history of a company: past rounds and who invested in them."""
 
 from django.db import models
+
+from core.scoping import FundScopedManager
 from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -11,6 +13,9 @@ from .parties import CoInvestor, Company
 
 class FundingRound(models.Model):
     """A financing round of a company, ours or not (e.g. found by web research)."""
+
+    objects = FundScopedManager("company__fund")
+
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="funding_rounds",
                                 verbose_name=_("company"))
@@ -45,6 +50,8 @@ class FundingRound(models.Model):
 
 
 class FundingRoundInvestor(models.Model):
+    objects = FundScopedManager("funding_round__company__fund")
+
     funding_round = models.ForeignKey(FundingRound, on_delete=models.CASCADE, related_name="investors",
                                       verbose_name=_("funding round"))
     co_investor = models.ForeignKey(CoInvestor, on_delete=models.PROTECT, related_name="funding_rounds",

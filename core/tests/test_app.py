@@ -142,6 +142,7 @@ class PageTests(TestCase):
         cls.admin = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
         cls.viewer = User.objects.create_user("v", "v@example.com", "a-long-test-password")
         assign_role(cls.viewer, "viewer")
+        cls.fund.members.add(cls.viewer)
 
     def setUp(self):
         verified_client(self.client, self.admin)

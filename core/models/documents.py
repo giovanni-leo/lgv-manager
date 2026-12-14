@@ -8,6 +8,8 @@ from pathlib import PurePath
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
+
+from core.scoping import FundScopedManager
 from django.db.models import Q, Value
 from django.db.models.functions import Coalesce, Concat, Now
 from django.utils import timezone
@@ -35,6 +37,9 @@ DOCUMENT_CATEGORIES = [
 class DocumentFolder(models.Model):
     """A group of documents of one company that belong together, e.g. all the papers of the Series B."""
 
+    objects = FundScopedManager("company__fund")
+
+
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="document_folders",
                                 verbose_name=_("company"))
     name = models.TextField(_("name"), help_text=_("e.g. Series B, Board 2026-03, Annual report 2025"))
@@ -56,6 +61,8 @@ class DocumentFolder(models.Model):
 
 
 class Document(models.Model):
+    objects = FundScopedManager("fund")
+
     class Category(models.TextChoices):
         PITCH_DECK = "pitch_deck", _("Pitch deck")
         TERM_SHEET = "term_sheet", _("Term sheet")
@@ -80,6 +87,8 @@ class Document(models.Model):
                                related_name="documents", verbose_name=_("folder"))
     category = models.TextField(_("category"), choices=Category.choices,
                                 default=Category.OTHER, db_default=Category.OTHER)
+    fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True, editable=False,
+                             related_name="+", verbose_name=_("fund"))
     title = models.TextField(_("title"))
     original_filename = models.TextField(_("original filename"), editable=False)
     # The schema's storage_key column holds the storage path of the file.
@@ -129,6 +138,11 @@ class Document(models.Model):
 
     def save(self, *args, **kwargs):
         """Fill in file metadata (hash, size, MIME type) when a new file is attached."""
+        if self.fund_id is None:
+            from core.scoping import default_fund
+
+            self.fund = (self.company.fund if self.company_id else None) or (
+                self.deal.fund if self.deal_id else None) or default_fund()
         upload = self.file
         if upload and not getattr(upload, "_committed", True):
             digest = hashlib.sha256()
@@ -154,6 +168,9 @@ class Document(models.Model):
 
 class DocumentLink(models.Model):
     """Extra links from a document to an investment, cap-table event or interaction."""
+
+    objects = FundScopedManager("document__fund")
+
 
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="links",
                                  verbose_name=_("document"))

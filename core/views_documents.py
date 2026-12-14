@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
-from .funds import active_fund, visible_company_ids
+from .funds import active_fund  # noqa: F401
 from .models import Company, Document, DocumentFolder
 
 PAGE_SIZE = 40
@@ -25,11 +25,7 @@ def documents(request):
     g = request.GET
     q = (g.get("q") or "").strip()[:200]
     base = Document.objects.all()
-    fund = active_fund(request)
-    visible = None
-    if fund:                          # documents of the selected fund's companies (and of companies without a fund yet)
-        visible = visible_company_ids(fund)
-        base = base.filter(Q(company_id__in=visible) | Q(company__isnull=True, deal__company_id__in=visible))
+    visible = None                    # the fund's own documents only (see core/scoping.py)
     qs = base.select_related("company", "folder", "deal")
     if g.get("company", "").isdigit():
         qs = qs.filter(company_id=int(g["company"]))
