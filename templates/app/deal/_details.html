@@ -1,8 +1,7 @@
 {% load i18n vc %}<section class="card" id="deal-{{ deal.pk }}-details">
   <details {% if request.htmx %}open{% endif %}>
     <summary><h2>{% translate "More details" %}</h2></summary>
-    {% if perms.core.change_deal %}<p><button class="btn small" hx-get="{% url 'section' 'deal' deal.pk 'details' %}?edit=1" hx-target="#deal-{{ deal.pk }}-details" hx-swap="outerHTML">{% translate "Edit" %}</button>
-      <a class="btn small subtle" href="{% admin_change 'deal' deal.pk %}">{% translate "All fields" %}</a></p>{% endif %}
+    {% if perms.core.change_deal %}<p><button class="btn small" hx-get="{% url 'section' 'deal' deal.pk 'details' %}?edit=1" hx-target="#deal-{{ deal.pk }}-details" hx-swap="outerHTML">{% translate "Edit" %}</button></p>{% endif %}
     <dl class="facts compact">
       <div><dt>{% translate "Source" %}</dt><dd>{{ deal.source_contact.full_name|default:"–" }}</dd></div>
       <div><dt>{% translate "Opened" %}</dt><dd>{{ deal.opened_on|date:"Y-m-d" }}</dd></div>

@@ -407,3 +407,14 @@ class HomeTodoTests(TestCase):
         self.assertIn("Coming up", html)
         nav = html.split("<nav>")[1].split("</nav>")[0]
         self.assertNotIn('href="/inbox/" ', nav.split('class="user-menu"')[0])    # Inbox is in the user menu only
+
+    def test_a_deal_is_one_line_and_not_repeated_in_coming_up(self):
+        today = timezone.localdate()
+        deal = Deal.objects.create(company=Company.objects.create(name="TwinCo"), round_name="A", next_step="Call",
+                                   next_step_due=today + timedelta(days=2), deadline=today + timedelta(days=5))
+        html = self.client.get("/").content.decode()
+        todo = html.split('id="todo-card"')[1].split("</section>")[0]
+        self.assertEqual(todo.count(f'href="/deals/{deal.pk}/"'), 1)                 # next step and deadline together
+        self.assertIn("round deadline", todo)
+        coming = html.split("Coming up")[1].split("</section>")[0]
+        self.assertNotIn("TwinCo", coming)                                           # already in To do

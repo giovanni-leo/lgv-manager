@@ -26,7 +26,7 @@
       <ul class="todo-list scroll-tall">
         {% for t in todos %}
         <li class="todo {{ t.css }}" data-kind="{{ t.kind }}">
-          <span class="when">{% if t.kind == "alert" %}—{% elif t.when %}{% if t.css == "overdue" %}{% blocktranslate count n=t.days_late %}Overdue · {{ n }} day{% plural %}Overdue · {{ n }} days{% endblocktranslate %}{% else %}{{ t.when|days_left }}{% endif %}{% else %}—{% endif %}</span>
+          <span class="when">{% if t.kind == "alert" %}—{% elif t.kind == "claude" or t.kind == "inbox" %}{% if t.when %}{% if t.when == today %}{% translate "today" %}{% else %}{% translate "since" %} {{ t.when|date:"m-d" }}{% endif %}{% else %}—{% endif %}{% elif t.when %}{% if t.css == "overdue" %}{% blocktranslate count n=t.days_late %}Overdue · {{ n }} day{% plural %}Overdue · {{ n }} days{% endblocktranslate %}{% else %}{{ t.when|days_left }}{% endif %}{% else %}—{% endif %}</span>
           <span class="badge t-{{ t.kind }}">{% if t.kind == "deal" %}{% translate "Deal" %}{% elif t.kind == "report" %}{% translate "Report" %}{% elif t.kind == "claude" %}Claude{% elif t.kind == "alert" %}{% translate "Alert" %}{% else %}{% translate "Inbox" %}{% endif %}</span>
           <span class="what"><strong>{{ t.title }}</strong><small>{{ t.detail }}</small></span>
           <a class="btn small{% if t.css == 'overdue' %} primary{% endif %}" href="{{ t.url }}">{% translate t.action %}</a>
@@ -55,7 +55,7 @@
     </section>{% endif %}
 
     {% if funnel %}<section class="card">
-      <header><h2>{% translate "Pipeline" %}</h2><a class="btn small subtle" href="{% url 'pipeline' %}">{% translate "Open" %} →</a></header>
+      <header><h2>{% translate "Pipeline" %}</h2></header>
       <div class="funnel">{% for r in funnel %}
         <a href="{% url 'pipeline' %}">{{ r.stage.label }}<span class="bar"><i style="width: {{ r.pct }}%"></i></span><span class="num">{{ r.count }}</span></a>{% endfor %}</div>
     </section>{% endif %}

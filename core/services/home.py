@@ -30,6 +30,8 @@ class Todo:
     def urgency(self, today):
         if self.kind == "alert":
             return "alert"
+        if self.kind in ("claude", "inbox"):          # waiting since a date, but with no deadline
+            return "soon"
         if self.when is None:
             return "later"
         if self.when < today:
@@ -43,10 +45,17 @@ def todos(user, fund, today):
         for d in Deal.objects.filter(stage__in=OPEN_STAGES).select_related("company"):
             name = f"{d.company.name}" + (f" – {d.round_name}" if d.round_name else "")
             url = reverse("deal_detail", args=[d.pk])
-            if d.next_step_due and d.next_step_due <= today + timedelta(days=SOON_DAYS):
-                items.append(Todo("deal", d.next_step_due, name, f"Next step: {d.next_step or '—'}", url, "Open deal"))
-            if d.deadline and d.deadline <= today + timedelta(days=SOON_DAYS) and d.deadline != d.next_step_due:
-                items.append(Todo("deal", d.deadline, name, "Round deadline", url, "Open deal"))
+            # One line per deal, at its earliest date: the next step and the round deadline together.
+            limit = today + timedelta(days=SOON_DAYS)
+            parts, dates = [], []
+            if d.next_step_due and d.next_step_due <= limit:
+                parts.append(f"Next step: {d.next_step or '—'} ({d.next_step_due:%m-%d})")
+                dates.append(d.next_step_due)
+            if d.deadline and d.deadline <= limit:
+                parts.append(f"round deadline {d.deadline:%Y-%m-%d}")
+                dates.append(d.deadline)
+            if dates:
+                items.append(Todo("deal", min(dates), name, " · ".join(parts), url, "Open deal"))
     if user.has_perm("core.view_company"):
         for st in portfolio_report_statuses(today):
             if not st.needs_action:
@@ -58,7 +67,7 @@ def todos(user, fund, today):
             asked = bool(st.request and st.request.sent_on)
             action = "Prepare a reminder" if asked else "Prepare the request"
             items.append(Todo("report", st.due_on, st.company.name, detail,
-                              reverse("report_request", args=[st.company.pk]), action))
+                              reverse("report_request", args=[st.company.pk]) + "?next=/", action))
         for c in Company.objects.filter(status=Company.Status.PORTFOLIO):
             r = runway(c, today)
             if r and r.months is not None and r.months < RUNWAY_CRITICAL_MONTHS:
@@ -103,7 +112,7 @@ def todos(user, fund, today):
     items.sort(key=lambda t: (rank[t.urgency(today)], t.when or date.max))
     for t in items:
         t.css = t.urgency(today)
-        t.days_late = (today - t.when).days if t.when and t.when < today else 0
+        t.days_late = (today - t.when).days if t.when and t.when < today and t.css == "overdue" else 0
     return items
 
 
@@ -141,7 +150,9 @@ def coming_up(today):
             "company"):
         items.append({"date": m.target_date, "title": m.company.name, "text": m.title, "note": "",
                       "url": reverse("company_detail", args=[m.company_id])})
-    for d in Deal.objects.filter(stage__in=OPEN_STAGES, deadline__gte=today, deadline__lte=end).select_related("company"):
+    # Round deadlines of the next two weeks are already in To do.
+    for d in Deal.objects.filter(stage__in=OPEN_STAGES, deadline__gt=today + timedelta(days=SOON_DAYS),
+                                 deadline__lte=end).select_related("company"):
         items.append({"date": d.deadline, "title": d.company.name, "text": "round deadline", "note": d.round_name or "",
                       "url": reverse("deal_detail", args=[d.pk])})
     statuses = [s for s in portfolio_report_statuses(today) if s.state != "received"]

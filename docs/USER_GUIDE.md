@@ -44,7 +44,7 @@ From then on you need your user name, password and the current code. If you lose
 Three things work the same on every page:
 
 - **Edit** on a card turns it into a small form; change the values and click **Save**, without leaving the page.
-- **Each action sits next to what it changes**: *＋ Record a round* in the capital card, *Upload* in Documents, *Add* in People, *＋ Figures* in Figures, the quick form at the top of Activity. **⋯ More** (top right of a company or deal page) holds the few actions on the whole company or deal.
+- **Each action sits next to what it changes**: *＋ Record a round* in the capital card, *Upload* in Documents, *Add* in People, *＋ Figures* in Figures, the quick form at the top of Activity. **⋯ More** (top right of a company page) holds the few actions on the whole company; on a deal page, **All fields** opens every field of the deal in Data.
 - **Tabs** inside a card (e.g. *Rounds and cap table* · *If the company is sold*) switch what the card shows. Long lists keep a fixed height and scroll.
 
 ## 3. Home

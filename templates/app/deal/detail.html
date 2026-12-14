@@ -3,23 +3,13 @@
 {% block content %}
 <div class="page-head">
   <div class="title-block">
-    <p class="crumbs"><a href="{% url 'pipeline' %}">{% translate "Pipeline" %}</a></p>
     <h1>{{ company.name }}{% if deal.round_name %} <span class="muted">{{ deal.round_name }}</span>{% endif %}</h1>
-    <div class="meta-line small"><span class="muted">{{ company.sector|default:"" }}{% if company.sector and company.city %} · {% endif %}{{ company.city|default:"" }}{% if company.sector or company.city %} · {% endif %}{% translate "opened" %} {{ deal.opened_on|date:"Y-m-d" }}</span>
-      <a href="{% url 'company_detail' company.pk %}">{% translate "Company page" %} →</a></div>
+    <div class="meta-line small"><span class="muted">{{ company.sector|default:"" }}{% if company.sector and company.city %} · {% endif %}{{ company.city|default:"" }}{% if company.sector or company.city %} · {% endif %}{% translate "opened" %} {{ deal.opened_on|date:"Y-m-d" }}</span></div>
   </div>
   <div class="head-actions">
     {% if perms.core.change_deal and perms.core.change_company and not deal.portfolio_company and deal.stage in "term_sheet invested" %}
     <a class="btn primary" href="{% url 'deal_to_portfolio' deal.pk %}">{% translate "Bring to portfolio" %} →</a>{% endif %}
-    {% if perms.core.change_deal %}
-    <details class="add-menu">
-      <summary class="btn" title="{% translate 'More actions' %}">⋯ {% translate "More" %}</summary>
-      <div class="add-menu-list">
-        {% if perms.core.change_company and not deal.portfolio_company and deal.stage not in "term_sheet invested passed" %}<a href="{% url 'deal_to_portfolio' deal.pk %}">{% translate "Bring to portfolio" %}<small>{% translate "the round is closed and we invested" %}</small></a>{% endif %}
-        <a href="{% admin_change 'deal' deal.pk %}">{% translate "All the fields of the deal" %}<small>{% translate "in Data" %}</small></a>
-      </div>
-    </details>
-    {% endif %}
+    {% if perms.core.change_deal %}<a class="btn subtle" href="{% admin_change 'deal' deal.pk %}" title="{% translate 'Every field of the deal, in Data' %}">{% translate "All fields" %}</a>{% endif %}
   </div>
 </div>
 {% include "app/deal/_stages.html" %}

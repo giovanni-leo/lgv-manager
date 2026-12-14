@@ -21,9 +21,9 @@
 
 {% if perms.core.change_company %}
 <div class="actions">
-  <form method="post" action="{% url 'report_mark' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="sent">
+  <form method="post" action="{% url 'report_mark' company.pk %}" class="inline">{% csrf_token %}{% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}<input type="hidden" name="action" value="sent">
     <button class="btn primary" type="submit">{% if st.request.sent_on %}{% translate "Mark the reminder as sent" %}{% else %}{% translate "Mark as sent" %}{% endif %}</button></form>
-  <form method="post" action="{% url 'report_mark' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="received">
+  <form method="post" action="{% url 'report_mark' company.pk %}" class="inline">{% csrf_token %}{% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}<input type="hidden" name="action" value="received">
     <button class="btn" type="submit">{% translate "Report received" %}</button></form>
 </div>
 {% endif %}

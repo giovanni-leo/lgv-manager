@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head"><h1>{% translate "Company reports" %}</h1>
   {% if perms.core.view_fundreport %}<a class="btn primary" href="{% url 'fund_reports' %}">{% translate "Quarterly investor report" %}</a>{% endif %}</div>
-<p class="muted">{% blocktranslate %}Each portfolio company sends a report at the end of every period (quarterly unless set otherwise on the company) within {{ due_days }} days. The app prepares the request; one of us sends it from their own mailbox and clicks “Mark as sent”. Without an answer after {{ follow_up_days }} days the app suggests a reminder. A report is received when a report or financial statements dated on or after the period end are in the company's documents, e.g. forwarded to the app mailbox, or when someone clicks “Received”.{% endblocktranslate %}</p>
+<p class="muted small">{% blocktranslate %}Reports of the latest period, due {{ due_days }} days after it ends. Prepare the request, send it from your mailbox, mark it as sent; a reminder is suggested after {{ follow_up_days }} days.{% endblocktranslate %}</p>
 
 
 <section class="card wide">
