@@ -44,7 +44,7 @@ From then on you need your user name, password and the current code. If you lose
 Three things work the same on every page:
 
 - **Edit** on a card turns it into a small form; change the values and click **Save**, without leaving the page.
-- **＋ Add** (top right of a company or deal page) lists everything you can add there.
+- **Each action sits next to what it changes**: *＋ Record a round* in the capital card, *Upload* in Documents, *Add* in People, *＋ Figures* in Figures, the quick form at the top of Activity. **⋯ More** (top right of a company or deal page) holds the few actions on the whole company or deal.
 - **Tabs** inside a card (e.g. *Rounds and cap table* · *If the company is sold*) switch what the card shows. Long lists keep a fixed height and scroll.
 
 ## 3. Home
@@ -75,7 +75,7 @@ A deal comes in three ways:
 
 - **Pipeline › New deal**: choose an existing company or type a new name, add what you know (round, size, pre-money, our ticket, deadline). Everything can be completed later.
 - **An email** to the app mailbox (section 8): Claude creates the company and the deal under *Sourced*.
-- **＋ Add › New deal** on a portfolio company, for a follow-on round.
+- **⋯ More › New follow-on deal** on a portfolio company, for a further round.
 
 ### 4.2 The deal page
 
@@ -96,7 +96,7 @@ The search takes one to three minutes; you can leave the page. Each finding come
 
 ### 4.4 We invest: bring to portfolio
 
-When the round closes, click **Invested** in the stages (or **＋ Add › Bring to portfolio**). The app asks where the round goes:
+When the round closes, click **Invested** in the stages, or **Bring to portfolio** at the top right (shown from *Term sheet* on). The app asks where the round goes:
 
 - **New portfolio company**: the company enters the portfolio, with its documents, people and notes;
 - **Add to a company already in the portfolio** (proposed when the name matches): for a follow-on; the deal's documents move there.
@@ -115,7 +115,7 @@ Then the round form opens (section 5.3). The deal stays in the pipeline as *Inve
   - **Figures**: company value, runway, cash, burn, revenue, headcount.
   - **Governance**: our board role, reporting frequency, last report, assemblies, data room, and the latest period's **report** with its status (section 6).
   - **People**: management, board and every other contact, CEO and CFO first.
-- **＋ Add**: a financing round, a past round, a note or meeting, a document, figures, a valuation, a person, the cap table read from documents, share classes and events (in Data), a follow-on deal.
+- **⋯ More** (top right): a new follow-on deal, a revaluation between rounds (e.g. a write-down), share classes and events and all the fields in Data.
 
 ### 5.2 Capital and our position
 
@@ -132,7 +132,7 @@ Two more tabs: **If the company is sold** (type a sale price, e.g. *100M*, to se
 
 ### 5.3 Recording a financing round
 
-**＋ Add › Record a financing round** (or the form that opens after *Bring to portfolio*):
+**＋ Record a round**, at the top of the capital card (or the form that opens after *Bring to portfolio*):
 
 1. **The round**: name, closing date, price per share, amount raised, pre- or post-money.
 2. **Our participation**: our shares, or the amount; the app works out the other from the price. Leave empty for a round we did not join; record it anyway, it explains the dilution.
@@ -142,9 +142,9 @@ In full detail the form also asks, the first time, for the shares outstanding be
 
 Other cases:
 
-- **A past round without our part**: **＋ Add › Add a past round**.
+- **A round without our part**, old or new: **＋ Record a round** as well, leaving our participation empty.
 - **Convertible loans, an SPV, a position at the value reported by the fund** (no shares): **Data › Investments**, with the right instrument, date, amount and currency.
-- **Cap table from documents**: **＋ Add › Cap table from documents**, tick the closing documents (certificate of incorporation, disclosure schedule, schedule of purchasers); Claude proposes the cap table, you check and accept it. If it disagrees with what is recorded, nothing is saved and the card says what to correct. For several rounds, start with the oldest.
+- **Cap table from documents**: **📄 From documents**, at the top of the capital card; tick the closing documents (certificate of incorporation, disclosure schedule, schedule of purchasers); Claude proposes the cap table, you check and accept it. If it disagrees with what is recorded, nothing is saved and the card says what to correct. For several rounds, start with the oldest.
 
 ### 5.4 How the figures are calculated
 
@@ -222,7 +222,7 @@ Claude is used in five places. Only the first one starts by itself; the others s
 | --- | --- | --- | --- |
 | Email analysis | When an email arrives (authorised senders only) | The email and its attachments | Company, deal, documents and activity filed; facts as suggestions |
 | Web search | **Search the web** | The company's name and known facts | Suggestions with sources |
-| Cap table from documents | **＋ Add › Cap table from documents** | The documents you tick | A proposed cap table to accept |
+| Cap table from documents | **📄 From documents** (capital card) | The documents you tick | A proposed cap table to accept |
 | Company update for the investor report | **Draft with Claude** | The company's reports of the quarter | A draft text in the report, to correct |
 | Questions on documents | **Ask Claude** | The documents of the company and tag, or the ticked ones | An answer citing the documents |
 
@@ -242,7 +242,7 @@ The text of these documents and emails is sent to Anthropic. Calculations (cap t
 | "Entered token is not valid" at login | Wait for the next code and type it quickly; check that the phone's clock is set automatically. |
 | Lost or new phone | Sign in with a backup token, or ask the administrator to reset your two-factor authentication. |
 | The page still looks old after an update | Reload with **Ctrl+Shift+R**; check the version next to **VC Manager**. |
-| Value of our stake is empty | Record the round with its price per share, or add a valuation (**＋ Add › Valuation**). |
+| Value of our stake is empty | Record the round with its price per share, or add a valuation (**⋯ More › Revalue the company**). |
 | Multiple or IRR missing for EUR/USD amounts | An exchange rate is missing: add it in **Data › Exchange rates**. |
 | A warning under the capital table | In full detail: check that every class has its issued shares and that our shares match the share register. |
 | An email does not appear in **Inbox** | Check that it was sent from an authorised address to the fund's address; wait two minutes. |

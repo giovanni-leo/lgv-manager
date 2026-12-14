@@ -121,7 +121,12 @@ class RecordRoundPageTests(TestCase):
         self.assertNotContains(self.client.get(f"/companies/{self.co.pk}/"), "Record a financing round")
 
     def test_buttons(self):
-        self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), f"/companies/{self.co.pk}/rounds/new/")
+        Company.objects.filter(pk=self.co.pk).update(status="portfolio")
+        page = self.client.get(f"/companies/{self.co.pk}/").content.decode()
+        capital = page.split('id="capital-card"')[1].split("</header>")[0]
+        self.assertIn(f"/companies/{self.co.pk}/rounds/new/", capital)         # where the rounds are, once
+        self.assertEqual(page.count(f"/companies/{self.co.pk}/rounds/new/"), 1)
+        self.assertNotIn('<span class="badge status-portfolio">', page)        # no "Portfolio" label on the name
         self.assertContains(self.client.get(f"/deals/{self.deal.pk}/"), f"/deals/{self.deal.pk}/to-portfolio/")
 
     def test_open_deal_with_the_same_round_name_is_closed(self):

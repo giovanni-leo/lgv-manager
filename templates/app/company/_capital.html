@@ -1,5 +1,7 @@
 {% load i18n vc %}<section class="card tabbed" id="capital-card">
   <header><h2>{% translate "Capital and our position" %}</h2>
+    {% if perms.core.add_investment and perms.core.change_company %}<a class="btn small primary" href="{% url 'record_round' company.pk %}" title="{% translate 'A round we joined, or one we did not' %}">＋ {% translate "Record a round" %}</a>
+    {% if ai_enabled %}<a class="btn small" href="{% url 'cap_table_read' company.pk %}" title="{% translate 'Claude reads the financing documents and proposes the cap table' %}">📄 {% translate "From documents" %}</a>{% endif %}{% endif %}
     {% if company.cap_table_detail == "full" %}<span class="badge">{% translate "full detail" %}</span>{% else %}<span class="badge">{% translate "simple detail" %}</span>{% endif %}</header>
   <nav class="tabs2" role="tablist">
     <a href="#cap-rounds" data-tab="cap-rounds" class="{% if not exit.chosen and not exit.bad_input %}on{% endif %}">{% translate "Rounds and cap table" %}</a>
@@ -46,7 +48,7 @@
     {% if perms.core.change_company %}<form method="post" action="{% url 'company_cap_table_detail' company.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="detail" value="{% if s.simple %}full{% else %}simple{% endif %}"><button class="linklike" type="submit">{% if s.simple %}{% translate "Switch to full detail" %}{% else %}{% translate "Switch to simple detail" %}{% endif %}</button></form>{% endif %}</p>
   {% for c in s.warnings %}<p class="notice small">⚠ {{ c.share_class }}: {% if c.inconsistent %}{% translate "our shares exceed the shares outstanding" %}. {% endif %}{% if c.missing_issuance %}{% translate "issuance events are missing" %}. {% endif %}{% if c.negative_position %}{% translate "more shares sold than held" %}.{% endif %}</p>{% endfor %}
   {% if s.missing_fx %}<p class="notice small">{% translate "An exchange rate is missing: add it under Data › Exchange rates." %}</p>{% endif %}
-  {% else %}<p class="muted">{% translate "No round recorded yet. Use ＋ Add › Record a round for a round we joined, or › Add a past round for the others." %}</p>{% endif %}
+  {% else %}<p class="muted">{% translate "No round recorded yet. Use ＋ Record a round, for a round we joined as for one we did not." %}</p>{% endif %}
   </div>
 
   {% if exit %}<div class="tab-panel" id="cap-exit" {% if not exit.chosen and not exit.bad_input %}hidden{% endif %}>{% include "app/company/_exit_body.html" %}</div>{% endif %}

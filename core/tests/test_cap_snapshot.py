@@ -228,7 +228,9 @@ class CapTableJobTests(TestCase):
     def test_buttons(self):
         Company.objects.filter(pk=self.co.pk).update(status="portfolio")
         ShareClass.objects.create(company=self.co, name="Common", is_common=True)
-        self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), "Cap table from documents")
+        page = self.client.get(f"/companies/{self.co.pk}/").content.decode()
+        capital = page.split('id="capital-card"')[1].split("</header>")[0]        # in the capital card's header
+        self.assertIn(f"/companies/{self.co.pk}/cap-table/read/", capital)
 
 
 class SchemaSizeTests(TestCase):

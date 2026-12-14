@@ -9,17 +9,14 @@
       <a href="{% url 'company_detail' company.pk %}">{% translate "Company page" %} →</a></div>
   </div>
   <div class="head-actions">
-    {% if perms.core.change_deal or perms.core.add_document %}
+    {% if perms.core.change_deal and perms.core.change_company and not deal.portfolio_company and deal.stage in "term_sheet invested" %}
+    <a class="btn primary" href="{% url 'deal_to_portfolio' deal.pk %}">{% translate "Bring to portfolio" %} →</a>{% endif %}
+    {% if perms.core.change_deal %}
     <details class="add-menu">
-      <summary class="btn primary">＋ {% translate "Add" %}</summary>
+      <summary class="btn" title="{% translate 'More actions' %}">⋯ {% translate "More" %}</summary>
       <div class="add-menu-list">
-        {% if perms.core.add_roundparticipant %}<a href="#round-card" onclick="this.closest('details').open=false;document.querySelector('#deal-{{ deal.pk }}-participants input[name=investor]')?.focus()">{% translate "Investor in the round" %}</a>{% endif %}
-        <a href="#events-card" onclick="this.closest('details').open=false">{% translate "Note, call or meeting" %}</a>
-        {% if perms.core.add_document %}<a href="{% admin_add 'document' company=company.pk deal=deal.pk %}">{% translate "Document" %}<small>{% translate "or forward the email to the app mailbox" %}</small></a>{% endif %}
-        {% if perms.core.add_contact %}<a href="{% admin_add 'contact' company=company.pk %}">{% translate "Person" %}</a>{% endif %}
-        {% if perms.core.add_fundinground %}<a href="{% admin_add 'fundinground' company=company.pk %}">{% translate "Past financing round" %}</a>{% endif %}
-        {% if perms.core.change_deal and perms.core.change_company and not deal.portfolio_company %}<a href="{% url 'deal_to_portfolio' deal.pk %}">{% translate "Bring to portfolio" %}<small>{% translate "the round is closed and we invested" %}</small></a>{% endif %}
-        {% if perms.core.change_deal %}<a href="{% admin_change 'deal' deal.pk %}">{% translate "All fields of the deal" %}<small>{% translate "in Data" %}</small></a>{% endif %}
+        {% if perms.core.change_company and not deal.portfolio_company and deal.stage not in "term_sheet invested passed" %}<a href="{% url 'deal_to_portfolio' deal.pk %}">{% translate "Bring to portfolio" %}<small>{% translate "the round is closed and we invested" %}</small></a>{% endif %}
+        <a href="{% admin_change 'deal' deal.pk %}">{% translate "All the fields of the deal" %}<small>{% translate "in Data" %}</small></a>
       </div>
     </details>
     {% endif %}
@@ -31,9 +28,6 @@
 <p class="notice">{% translate "Invested: the round is in the portfolio." %}
   <a href="{% url 'company_detail' deal.portfolio_company.pk %}"><strong>{{ deal.portfolio_company.name }} {% translate "in the portfolio" %} →</strong></a>
   {% if not deal.investments.exists and perms.core.add_investment %}· <a href="{% url 'record_round' deal.portfolio_company.pk %}?deal={{ deal.pk }}"><strong>{% translate "Record the financing round" %}</strong></a>{% endif %}</p>
-{% elif deal.stage in "term_sheet invested" and perms.core.add_investment and perms.core.change_company %}
-<p class="notice">{% if deal.stage == "invested" %}{% translate "This round is marked as invested." %}{% else %}{% translate "Term sheet stage: when the round closes, bring it to the portfolio." %}{% endif %}
-  <a href="{% url 'deal_to_portfolio' deal.pk %}"><strong>{% translate "Bring to portfolio" %} →</strong></a></p>
 {% endif %}
 
 {% if pending %}<p class="notice"><a href="#suggestions-card">{% blocktranslate count n=pending|length %}{{ n }} suggestion from Claude to review{% plural %}{{ n }} suggestions from Claude to review{% endblocktranslate %} ↓</a></p>{% endif %}
