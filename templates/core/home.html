@@ -3,10 +3,6 @@
 <div class="page-head">
   <div class="title-block"><h1>{% translate "Home" %}</h1>
     <div class="meta-line small muted">{% if fund %}{{ fund.name }} · {% endif %}{{ today|date:"l Y-m-d" }}</div></div>
-  <div class="head-actions">
-    {% if perms.core.add_document %}<a class="btn" href="{% url 'documents' %}">{% translate "Documents" %}</a>{% endif %}
-    {% if perms.core.add_deal %}<a class="btn primary" href="{% url 'deal_new' %}">＋ {% translate "New deal" %}</a>{% endif %}
-  </div>
 </div>
 
 {% if figures %}{% with t=figures.totals %}
