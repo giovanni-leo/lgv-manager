@@ -3,7 +3,7 @@
 {% block content %}
 <p class="crumbs"><a href="{% url 'reports' %}">{% translate "Reports" %}</a></p>
 <h1>{% translate "Quarterly investor reports" %}</h1>
-<p class="muted">{% translate "The report of a fund is written here: the executive summary and the highlights by hand, the update of each company drafted by Claude from the company's reports and checked by its champion. The figures (investments of the quarter, portfolio valuation) come from the portfolio. The Word file is built on the previous quarter's report of the fund." %}</p>
+<p class="muted">{% translate "The report of a fund is written here: the executive summary and the highlights by hand, the update of each company drafted by Claude from the company's reports and checked by one of us. The figures (investments of the quarter, portfolio valuation) come from the portfolio. The Word file is built on the previous quarter's report of the fund." %}</p>
 {% for row in rows %}
 <section class="card wide">
   <header><h2>{{ row.fund.label }} <span class="muted small">{{ row.fund.name }} · {{ row.fund.base_currency }}</span></h2>

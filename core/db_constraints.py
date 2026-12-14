@@ -71,7 +71,6 @@ FK_ACTIONS = [
     ("document_links", "investment_id", "investments", "CASCADE"),
     ("document_links", "share_event_id", "share_events", "CASCADE"),
     ("document_links", "interaction_id", "interactions", "CASCADE"),
-    ("companies", "champion_id", "auth_user", "SET NULL"),
     ("report_requests", "company_id", "companies", "CASCADE"),
     ("report_requests", "sent_by_id", "auth_user", "SET NULL"),
     ("fund_reports", "fund_id", "investing_entities", "CASCADE"),

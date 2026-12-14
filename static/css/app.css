@@ -357,3 +357,5 @@ dl.pairs dd small { display: block; font-weight: 400; color: var(--muted); font-
 .docs li.doc-row { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
 .docs li.doc-row > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .docs li.doc-row > span { flex-shrink: 0; font-size: .85rem; }
+.report-box { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+.report-box p { margin: .15rem 0; }

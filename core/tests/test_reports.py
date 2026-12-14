@@ -64,11 +64,11 @@ class PageTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
         verified_client(self.client, self.user)
-        self.co = Company.objects.create(name="Laza", status="portfolio", champion=self.user)
+        self.co = Company.objects.create(name="Laza", status="portfolio")
 
     def test_reports_page_request_and_mark(self):
         page = self.client.get("/reports/")
-        self.assertContains(page, "My companies")
+        self.assertContains(page, "All portfolio companies")
         self.assertContains(page, "Laza")
         self.assertContains(self.client.get(f"/companies/{self.co.pk}/report-request/"), "Open in my mail program")
         self.client.post(f"/companies/{self.co.pk}/report-request/mark/", {"action": "sent"})
@@ -86,15 +86,13 @@ class PageTests(TestCase):
         with mock.patch("django.utils.timezone.localdate", return_value=D(2026, 10, 5)):
             self.assertContains(self.client.get("/"), "Laza")
 
-    def test_champion_set_on_company_page_and_at_qualified(self):
-        other = User.objects.create_user("toby", first_name="Toby")
-        self.client.post(f"/companies/{self.co.pk}/champion/", {"champion": other.pk})
-        self.co.refresh_from_db()
-        self.assertEqual(self.co.champion, other)
-        self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), "Champion")
-
-        new = Company.objects.create(name="NewCo")
-        deal = Deal.objects.create(company=new, round_name="Seed")
-        self.client.post(f"/deals/{deal.pk}/stage/", {"stage": "first_meeting"})
-        new.refresh_from_db()
-        self.assertEqual(new.champion, self.user)
+    def test_report_is_managed_in_governance(self):
+        with mock.patch("django.utils.timezone.localdate", return_value=D(2026, 11, 5)):
+            page = self.client.get(f"/companies/{self.co.pk}/").content.decode()
+        governance = page.split('id="company-%d-governance"' % self.co.pk)[1].split("</section>")[0]
+        self.assertIn("Q3 2026 report", governance)
+        self.assertIn("Missing (past the deadline)", governance)
+        self.assertIn(f"/companies/{self.co.pk}/report-request/", governance)
+        self.assertNotIn("Champion", page)
+        head = page.split('<dl class="kpis">')[0]
+        self.assertNotIn("Q3 2026 report", head)                     # not in the header any more

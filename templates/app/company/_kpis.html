@@ -6,5 +6,5 @@
   <div class="kpi runway-{{ s.runway.level }}"><dt>{% translate "Cash" %} · {% translate "runway" %}</dt><dd>{% if s.runway %}{{ s.runway.metric.cash|money:s.runway.metric.currency }}{% else %}–{% endif %}
     <small>{% if s.runway.months is not None %}{{ s.runway.months }} {% translate "months" %}, {% translate "at" %} {{ s.runway.metric.as_of|date:"Y-m" }}{% elif s.runway %}{% translate "at" %} {{ s.runway.metric.as_of|date:"Y-m" }}{% else %}{% translate "no figures yet" %}{% endif %}</small></dd></div>
   <div class="kpi"><dt>{% translate "Next" %}</dt><dd class="kpi-text">{% if next_event %}{{ next_event.title|truncatechars:26 }}{% else %}–{% endif %}
-    <small>{% if next_event %}{{ next_event.date|date:"Y-m-d" }}{% endif %}{% if report_st and report_st.state != "received" %}{% if next_event %} · {% endif %}{{ report_st.label }} {% translate "report due" %} {{ report_st.due_on|date:"Y-m-d" }}{% endif %}</small></dd></div>
+    <small>{% if next_event %}{{ next_event.date|date:"Y-m-d" }}{% endif %}</small></dd></div>
 </dl>

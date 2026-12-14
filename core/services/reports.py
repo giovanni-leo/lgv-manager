@@ -1,7 +1,7 @@
 """Periodic reports from portfolio companies: what is due, what is missing, and the request to send.
 
 Each company reports at the end of every period (quarterly unless its reporting frequency says otherwise)
-and has REPORT_DUE_DAYS days to send the report. The app prepares the request; the company's champion sends
+and has REPORT_DUE_DAYS days to send the report. The app prepares the request; one of us sends
 it from their own mailbox and marks it as sent. A report counts as received when a report document dated on
 or after the period end is in the app (or was uploaded after it), or when someone marks it received by hand.
 """
@@ -101,12 +101,10 @@ def report_status(company, today):
                         request, doc)
 
 
-def portfolio_report_statuses(today, company_ids=None, champion=None):
-    companies = Company.objects.filter(status=Company.Status.PORTFOLIO).select_related("champion")
+def portfolio_report_statuses(today, company_ids=None):
+    companies = Company.objects.filter(status=Company.Status.PORTFOLIO)
     if company_ids is not None:
         companies = companies.filter(pk__in=company_ids)
-    if champion is not None:
-        companies = companies.filter(champion=champion)
     return [report_status(c, today) for c in companies.order_by("name")]
 
 

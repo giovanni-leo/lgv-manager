@@ -144,7 +144,7 @@ class Interaction(models.Model):
 
 
 class ReportRequest(models.Model):
-    """Our request to a company for its periodic report, prepared by the app and sent by the champion."""
+    """Our request to a company for its periodic report, prepared by the app and sent by one of us."""
 
     objects = FundScopedManager("company__fund")
 

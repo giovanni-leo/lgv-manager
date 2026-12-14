@@ -45,11 +45,10 @@
 <section class="card wide">
   <header><h2>{% translate "Section 3 – Companies updates" %}</h2>
     {% if can_edit %}<button class="btn small" type="submit" name="draft" value="all">✨ {% translate "Draft all with Claude" %}</button>{% endif %}</header>
-  <p class="muted small">{% translate "Tick the companies to include. Claude drafts the update from the reports and board papers of the quarter in the company's documents; the champion checks and corrects it. Paragraphs are separated by an empty line." %}</p>
+  <p class="muted small">{% translate "Tick the companies to include. Claude drafts the update from the reports and board papers of the quarter in the company's documents; a colleague checks and corrects it. Paragraphs are separated by an empty line." %}</p>
   {% for s in sections %}
   <fieldset class="report-section{% if not s.include %} muted-section{% endif %}">
     <legend><label><input type="checkbox" name="s{{ s.pk }}-include" {% if s.include %}checked{% endif %}> <strong>{{ s.company.name }}</strong></label>
-      <span class="muted small">· {% translate "champion" %}: {% if s.company.champion %}{{ s.company.champion.get_full_name|default:s.company.champion.username }}{% else %}–{% endif %}</span>
       · <label class="small">{% translate "order" %} <input type="number" name="s{{ s.pk }}-position" value="{{ s.position }}" style="width:4.5rem"></label></legend>
     <p class="small">{% translate "Material of the quarter" %}:
       {% for d in s.docs %}<a href="{{ d.file.url }}" target="_blank" rel="noopener">{{ d.title|truncatechars:50 }}</a>{% if d.document_date %} <span class="muted">({{ d.document_date|date:"Y-m-d" }})</span>{% endif %}{% if not forloop.last %}, {% endif %}

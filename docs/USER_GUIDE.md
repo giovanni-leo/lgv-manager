@@ -219,19 +219,20 @@ The **deal flow** and the **portfolio** are kept apart.
   - **Add to a company already in the portfolio** (proposed when the names match): the deal's documents move there and its new contacts are added.
   Then the round form opens: our investment, price and valuation. The deal stays in the pipeline as *Invested*; its card opens the portfolio company.
 
-## Champion and company reports
+## Company reports
 
-Every company has a **champion**: the colleague who follows it. When a deal is moved to *Qualified* (or later) and the company has no champion yet, the person who moved it becomes the champion. Change it at the top of the company page (*Champion* list).
+Each portfolio company sends a report at the end of every period (quarterly, unless *Reporting* in the company's **Governance** card says otherwise) within **30 days**.
 
-Each portfolio company sends a report at the end of every period (quarterly, unless *reporting frequency* on the company says otherwise) within **30 days**. The **Reports** page in the top menu shows, for the selected fund, each company's period, deadline and status:
+- On the company page, the **Governance** card shows the report of the latest period: its status, the deadline, the date of our request, and the buttons to prepare the request or mark the report as received.
+- The **Reports** page in the top menu lists every portfolio company of the fund with the same information; **Home** lists the reports to request or to chase.
 
-- **Request to send**: the period has ended and nobody has asked yet. Click **Prepare the request**: the app writes the email (to the CEO and CFO of the company if their email is in Contacts) and **Open in my mail program** opens it in your mailbox, ready to adapt and send. Then click **Mark as sent**.
+The statuses:
+
+- **Request to send**: the period has ended and nobody has asked yet. **Prepare the request** writes the email (to the CEO and CFO of the company if their email is in People); **Open in my mail program** opens it in your mailbox, ready to adapt and send. Then click **Mark as sent**.
 - **Requested, waiting**: sent less than 14 days ago.
 - **No answer: send a reminder**: 14 days without an answer; the prepared text becomes a reminder.
 - **Missing (past the deadline)**: 30 days after the period end and still no report.
 - **Received**: a document of category *Investor report*, *Financial statements* or *Board material* dated on or after the period end is in the company's documents (for example forwarded to the app mailbox), or someone clicked **Received**.
-
-The champion's open requests also appear on **Home** under *Company reports*.
 
 ## Quarterly investor report
 
@@ -241,7 +242,7 @@ The champion's open requests also appear on **Home** under *Company reports*.
 2. **Open the report** of the quarter (*Open the Q4 2026 report*). Taglines, order of the companies and fund figures are carried over from the previous report.
 3. **Section 1**: write the executive summary (the letter after "Dear Investor,"; an empty line between paragraphs) and, if you like, the key highlights (one per line; left empty, the highlight of each company is used). The investments of the quarter are listed automatically. Enter committed capital, drawdowns and distributions (from the backoffice); left empty, the model's figures stay.
 4. **Section 2**: the portfolio valuation is computed from the investments of the fund: cost, fair value (the value reported by the fund, the latest round price for shares, cost otherwise), realised proceeds, multiple. Investments of the quarter appear in bold italic. The *Round* column comes from the *round* field of each investment (Data › Investments).
-5. **Section 3**: tick the companies to include. **Draft with Claude** writes the update from the company's quarterly reports and board papers of the quarter (in its documents), in the style of the previous report; **Draft all with Claude** does it for every company with material. The champion reads and corrects the text. Order sets the sequence in the report.
+5. **Section 3**: tick the companies to include. **Draft with Claude** writes the update from the company's quarterly reports and board papers of the quarter (in its documents), in the style of the previous report; **Draft all with Claude** does it for every company with material. A colleague reads and corrects the text. Order sets the sequence in the report.
 6. **Save and download Word**, then finish in Word (page breaks, table of contents page numbers, logos of new companies).
 
 ## Documents

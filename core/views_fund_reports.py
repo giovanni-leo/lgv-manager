@@ -95,7 +95,7 @@ def fund_report(request, pk):
                 messages.success(request, "Saved.")
             return redirect("fund_report", pk=report.pk)
     sync_sections(report)
-    sections = list(report.sections.select_related("company", "company__champion").order_by("position", "company__name"))
+    sections = list(report.sections.select_related("company").order_by("position", "company__name"))
     running = {j.params.get("section"): j for j in AiJob.objects.filter(
         kind=AiJob.Kind.REPORT_UPDATE, params__section__in=[s.pk for s in sections]).order_by("created_at")}
     for s in sections:

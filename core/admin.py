@@ -211,7 +211,7 @@ class DocumentLinkInline(TabularInline):
 
 @admin.register(Company)
 class CompanyAdmin(ModelAdmin):
-    list_display = ["name", "status", "sector", "champion"]
+    list_display = ["name", "status", "sector"]
     list_filter = ["status"]
     search_fields = ["name", "legal_name", "description"]
     readonly_fields = ["cap_table", "created_at", "updated_at"]

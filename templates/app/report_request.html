@@ -4,9 +4,7 @@
 <p class="crumbs"><a href="{% url 'reports' %}">{% translate "Reports" %}</a> › <a href="{% url 'company_detail' company.pk %}">{{ company.name }}</a></p>
 <h1>{{ st.label }} {% translate "report" %} – {{ company.name }} <span class="badge rp-{{ st.state }}">{% translate st.state_label %}</span></h1>
 <p class="muted">{% translate "Period ended" %} {{ st.period_end|date:"Y-m-d" }} · {% translate "due" %} {{ st.due_on|date:"Y-m-d" }}
-  · {% translate "champion" %}: {% if company.champion %}{{ company.champion.get_full_name|default:company.champion.username }}{% else %}{% translate "none" %}{% endif %}
   {% if st.request.sent_on %}· {% translate "requested on" %} {{ st.request.sent_on|date:"Y-m-d" }}{% endif %}</p>
-{% if company.champion and not is_champion %}<p class="notice">{% translate "You are not the champion of this company: normally the champion sends the request." %}</p>{% endif %}
 
 <section class="card">
   <h2>{% translate "The email" %}</h2>
