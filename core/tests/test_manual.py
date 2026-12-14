@@ -23,7 +23,7 @@ class ManualAndMenuTests(TestCase):
         page = self.client.get("/manual/")
         self.assertContains(page, '<h2 id="1-first-login">1. First login</h2>', html=True)
         self.assertContains(page, "<table>")                                    # markdown tables rendered
-        self.assertContains(page, 'href="#4-working-on-a-deal"')               # table of contents
+        self.assertContains(page, 'href="#4-deal-flow"')               # table of contents
         self.assertContains(page, '<a href="/manual/">Manual</a>', html=True)            # in the user menu
 
     def test_menu_links_to_manual(self):
