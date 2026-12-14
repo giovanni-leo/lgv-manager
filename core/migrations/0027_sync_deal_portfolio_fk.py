@@ -11,6 +11,6 @@ def apply_constraints(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("core", "0025_deal_portfolio_company")]
+    dependencies = [("core", "0026_separate_deal_flow")]
 
     operations = [migrations.RunPython(apply_constraints, migrations.RunPython.noop)]

@@ -243,7 +243,7 @@ class SeparateMigrationTests(TestCase):
 
         from core.models import Document, Interaction
 
-        separate = importlib.import_module("core.migrations.0025_deal_portfolio_company").separate
+        separate = importlib.import_module("core.migrations.0026_separate_deal_flow").separate
         held = Company.objects.create(name="Laza Medical", status="portfolio", sector="MedTech")
         old = Deal.objects.create(company=held, stage="invested", round_name="Seed")
         follow = Deal.objects.create(company=held, stage="due_diligence", round_name="Series B")
