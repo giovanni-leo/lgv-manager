@@ -246,3 +246,38 @@ tr.strong td { font-weight: 600; font-style: italic; }
 .rounds-table tr.not-joined td:not(.ours) { color: var(--muted); }
 .rounds-table tfoot td { border-top: 2px solid var(--line); padding-top: .4rem; }
 .rounds-table .pos { color: var(--ok); }
+/* Documents: tags | list | preview, as in Paperbrain */
+.docs3 { display: grid; grid-template-columns: 220px minmax(280px, 1fr) minmax(360px, 1.5fr); gap: 1rem;
+  height: calc(100vh - 150px); min-height: 520px; }
+.docs3 > * { overflow: auto; min-height: 0; }
+.docs3-tags .docs3-company select { width: 100%; margin-bottom: .6rem; }
+.tag-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: .8rem; }
+.tag-list a { display: flex; justify-content: space-between; gap: .5rem; padding: .3rem .5rem; border-radius: 6px;
+  color: var(--fg); text-decoration: none; }
+.tag-list a:hover { background: var(--bg); }
+.tag-list a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tag-list .count { color: var(--muted); font-size: .8rem; }
+.docs3-search { display: flex; gap: .4rem; position: sticky; top: 0; background: var(--bg); padding-bottom: .4rem; z-index: 1; }
+.docs3-search input[type=search] { flex: 1; min-width: 0; }
+.docs3-list .doc-results { list-style: none; padding: 0; margin: 0; }
+.docs3-list .doc-results li { display: flex; gap: .5rem; align-items: flex-start; padding: .45rem .5rem;
+  border-bottom: 1px solid var(--line); border-radius: 6px; }
+.docs3-list .doc-results li.on { background: var(--accent-soft); }
+.docs3-list .doc-open { display: flex; flex-direction: column; color: var(--fg); text-decoration: none; min-width: 0; }
+.docs3-list .doc-open .snippet { font-size: .8rem; color: var(--muted); }
+.docs3-preview { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem;
+  display: flex; flex-direction: column; }
+.docs3-preview-head { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; margin-bottom: .5rem; }
+.docs3-preview-head p { margin: .15rem 0 0; }
+.docs3-frame { flex: 1; width: 100%; min-height: 480px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.docs3-image { max-width: 100%; height: auto; }
+.docs3-text { white-space: pre-wrap; font-size: .85rem; }
+.docs3-empty { margin: auto; }
+.doc-answer { background: var(--card); border: 1px solid var(--accent-soft); border-left: 4px solid var(--accent);
+  border-radius: var(--radius); padding: .6rem .8rem; margin: .4rem 0 .8rem; }
+.doc-answer .answer-text p { margin: .3rem 0; }
+@media (max-width: 900px) {
+  .docs3 { grid-template-columns: 1fr; height: auto; }
+  .docs3 > * { overflow: visible; }
+  .docs3-frame { min-height: 70vh; }
+}

@@ -98,6 +98,10 @@ class Document(models.Model):
     size_bytes = models.BigIntegerField(_("size (bytes)"), null=True, blank=True, editable=False)
     sha256 = models.CharField(_("SHA-256"), max_length=64, editable=False)
     document_date = models.DateField(_("document date"), null=True, blank=True)
+    preview = models.FileField(_("PDF copy for reading"), upload_to="previews/%Y/%m/", max_length=512, null=True,
+                               blank=True, editable=False,
+                               help_text=_("Word, Excel and PowerPoint files are shown through a PDF copy."))
+    preview_failed = models.BooleanField(_("PDF copy failed"), default=False, db_default=False, editable=False)
     uploaded_at = models.DateTimeField(_("uploaded at"), default=timezone.now, db_default=Now(), editable=False)
     extracted_text = models.TextField(_("extracted text"), null=True, blank=True, editable=False)
     search = models.GeneratedField(

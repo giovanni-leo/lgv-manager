@@ -94,6 +94,8 @@ def _run_job(job):
             run_cap_table(job)
         elif job.kind == AiJob.Kind.REPORT_UPDATE:
             run_report_update(job)
+        elif job.kind == AiJob.Kind.DOCUMENT_QUESTION:
+            run_document_question(job)
         job.status = AiJob.Status.DONE
     except Exception as exc:  # the job records the failure; the worker keeps running
         log.exception("Job %s failed", job.pk)
@@ -464,3 +466,71 @@ def run_report_update(job):
     job.summary = (f"{company.name}: update drafted from {used}."
                    + (f" Caveats: {draft.caveats}" if draft.caveats.strip() else "")
                    + (f" Not read: {'; '.join(unread)}" if unread else ""))
+
+
+# --- Questions about documents ---------------------------------------------------------------------
+
+QUESTION_TEXT_BUDGET = 200_000       # characters of document text per question (about 60k tokens)
+QUESTION_MAX_CHARS = 30_000          # per document
+QUESTION_MAX_FILES = 8               # documents chosen one by one are sent as files
+
+
+def queue_document_question(question, user, company=None, category="", document_ids=()):
+    return AiJob.objects.create(kind=AiJob.Kind.DOCUMENT_QUESTION, company=company, requested_by=user,
+                                params={"question": question[:2000], "category": category or "",
+                                        "documents": [int(i) for i in document_ids][:50]})
+
+
+def run_document_question(job):
+    from django.contrib.postgres.search import SearchQuery, SearchRank
+
+    from core.models import Document
+
+    question = job.params.get("question", "")
+    chosen = job.params.get("documents") or []
+    base = Document.objects.all()
+    if job.company_id:
+        base = base.filter(company_id=job.company_id)
+    if job.params.get("category"):
+        base = base.filter(category=job.params["category"])
+    files, texts = [], []
+    if chosen:
+        docs = list(Document.objects.filter(pk__in=chosen))
+        for d in docs[:QUESTION_MAX_FILES]:
+            with d.file.open("rb") as fh:
+                files.append({"id": d.pk, "title": d.title, "filename": d.original_filename,
+                              "mime_type": d.mime_type, "data": fh.read()})
+        texts = [(d.pk, d.title, (d.extracted_text or "")[:QUESTION_MAX_CHARS]) for d in docs[QUESTION_MAX_FILES:]]
+        read = docs
+    else:
+        terms, usage = claude.plan_document_search(question)
+        _record_usage(job, usage)
+        candidates = []
+        if terms:
+            query = SearchQuery(" OR ".join(f'"{t}"' for t in terms if t.strip()), config="simple",
+                                search_type="websearch")
+            candidates = list(base.filter(search=query).annotate(rank=SearchRank("search", query))
+                              .order_by("-rank")[:60])
+        seen = {d.pk for d in candidates}
+        if job.company_id or job.params.get("category"):   # a small scope: the other documents may hold it too
+            candidates += [d for d in base.exclude(pk__in=seen).order_by("-document_date", "-uploaded_at")[:100]]
+        used, read = 0, []
+        for d in candidates:
+            text = (d.extracted_text or "")[:QUESTION_MAX_CHARS]
+            if not text:
+                continue
+            if used + len(text) > QUESTION_TEXT_BUDGET:
+                break
+            texts.append((d.pk, d.title, text))
+            read.append(d)
+            used += len(text)
+        if not read:
+            job.summary = "No document with readable text matches the question."
+            job.params = {**job.params, "cited": [], "read": 0}
+            return
+    answer, usage, notes = claude.answer_from_documents(question, texts, files)
+    _record_usage(job, usage)
+    ids = {d.pk for d in read}
+    job.summary = answer.answer + (f"\n\n(Not read: {'; '.join(notes)})" if notes else "")
+    job.params = {**job.params, "cited": [i for i in dict.fromkeys(answer.document_ids) if i in ids],
+                  "read": len(read)}

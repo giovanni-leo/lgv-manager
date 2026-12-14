@@ -244,11 +244,18 @@ The champion's open requests also appear on **Home** under *Company reports*.
 
 ## Documents
 
-The **Documents** page finds any document of any company. Type words in the search box: Claude's PDFs and Word files are searched **inside**, the matching words are highlighted, and scanned images can only be found by title or file name. Filter by company, category (investor report, board material, charter…), folder and year.
+The **Documents** page is made for browsing, as in Paperbrain, in three columns. It shows the documents of the fund you are working in.
 
-The Documents page follows the **fund bar**: it shows the documents of the companies of the selected fund, plus those of new companies that have no fund yet. Choose *All funds* to see everything.
+- **Left:** choose a company (or all the companies of the fund), then a **tag**: all documents, investor reports, cap tables, subscription and shareholders' agreements, board material, financial statements, charter… with the number of documents in each. When a company is chosen, its **folders** appear below.
+- **Middle:** the documents of the tag, newest first. Click one to read it on the right, without leaving the page. *Upload* and *New folder* are at the bottom of the left column.
+- **Right:** the document, readable: PDFs page by page; **Word, Excel and PowerPoint** through a PDF copy made by the server (the first time takes a few seconds; the worker also prepares them in the background); images as they are. *Original* downloads the file, *Full screen* opens it in a new tab.
 
-Folders keep documents that belong together, such as all the papers of a financing round. Create one in **Documents › New folder**, and choose it in the document's **Folder** field. On the company page the folders are listed in the **Documents** card.
+Above the list:
+
+- **Search** looks for the words inside the documents (PDF, Word, Excel), in the title and the file name. The matching words are highlighted. Scanned images can only be found by title or file name.
+- **Ask Claude** answers a question in plain language, e.g. *"What liquidation preference do the Series B shares have?"* or *"Which reports mention a runway below 12 months?"*. Claude reads the documents of the company and tag chosen (or, if you **tick** some documents, only those, read as files so that tables stay readable) and answers citing them; click a cited document to open it. The answer appears in a minute or so. The text of the documents is sent to Anthropic to answer.
+
+Folders keep documents that belong together, such as all the papers of a financing round.
 
 ## 9. Users, roles and the Data section
 

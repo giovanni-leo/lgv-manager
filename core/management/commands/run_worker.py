@@ -62,9 +62,28 @@ class Command(BaseCommand):
                 log.info("Running %s", job)
                 jobs.run_job(job)
                 continue
+            if self._make_previews():
+                continue
             if once:
                 break
             time.sleep(2)
+
+    def _make_previews(self):
+        """PDF copies of Word, Excel and PowerPoint files, one at a time when nothing else waits."""
+        from core.models import Document
+        from core.services import office
+
+        if not office.available():
+            return False
+        for doc in office.pending(limit=1):
+            try:
+                office.make_preview(doc)
+                log.info("PDF copy made for document %s", doc.pk)
+            except office.ConversionError:
+                log.warning("Could not make a PDF copy of document %s", doc.pk, exc_info=True)
+                Document.objects.filter(pk=doc.pk).update(preview_failed=True)   # not tried again by itself
+            return True
+        return False
 
     def _wait_for_migrations(self):
         """The app container applies migrations at start; wait for it instead of failing."""

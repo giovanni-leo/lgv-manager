@@ -1,52 +1,59 @@
 {% extends "base.html" %}{% load i18n vc %}
 {% block title %}{% translate "Documents" %} · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<div class="page-head">
-  <h1>{% translate "Documents" %}{% if active_fund %} <span class="muted">· {{ active_fund.label }}</span>{% endif %}</h1>
-  {% if perms.core.add_document %}<div class="head-actions"><a class="btn" href="{% admin_add 'document' %}">{% translate "Upload" %}</a>
-    <a class="btn" href="{% admin_add 'documentfolder' %}">{% translate "New folder" %}</a></div>{% endif %}
+<div class="docs3">
+  <aside class="docs3-tags">
+    <form method="get" class="docs3-company">
+      <select name="company" onchange="this.form.submit()" aria-label="{% translate 'Company' %}">
+        <option value="">{% translate "All companies" %}{% if active_fund %} ({{ active_fund.label }}){% endif %}</option>
+        {% for c in companies %}<option value="{{ c.pk }}" {% if params.company == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select><noscript><button class="btn small">OK</button></noscript>
+    </form>
+    <nav class="tag-list">
+      {% for t in tags %}<a href="{{ t.url }}" class="{% if params.category == t.value and not params.folder %}on{% endif %}">{% translate t.label %}<span class="count">{{ t.count }}</span></a>{% endfor %}
+    </nav>
+    {% if folders %}<h3 class="muted small">{% translate "Folders" %}</h3>
+    <nav class="tag-list">{% for f in folders %}<a href="{{ f.url }}" class="{% if params.folder == f.pk|stringformat:'s' %}on{% endif %}">📁 {{ f.name }}<span class="count">{{ f.n }}</span></a>{% endfor %}</nav>{% endif %}
+    {% if perms.core.add_document %}<p class="docs3-actions"><a class="btn small" href="{% admin_add 'document' %}{% if company %}?company={{ company.pk }}{% endif %}">{% translate "Upload" %}</a>
+      {% if company %}<a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a>{% endif %}</p>{% endif %}
+  </aside>
+
+  <section class="docs3-list">
+    <form method="get" action="{% url 'documents' %}" class="docs3-search" id="doc-form">
+      {% csrf_token %}
+      {% if params.company %}<input type="hidden" name="company" value="{{ params.company }}">{% endif %}
+      {% if params.category %}<input type="hidden" name="category" value="{{ params.category }}">{% endif %}
+      {% if params.folder %}<input type="hidden" name="folder" value="{{ params.folder }}">{% endif %}
+      {% if params.year %}<input type="hidden" name="year" value="{{ params.year }}">{% endif %}
+      <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search, or ask a question…' %}" autocomplete="off">
+      <button class="btn" type="submit">{% translate "Search" %}</button>
+      {% if ai_enabled %}<button class="btn primary" type="submit" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
+    </form>
+    {% if question %}{% include "app/_document_answer.html" %}{% endif %}
+    <p class="muted small">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %}{% if ai_enabled %} · {% translate "tick documents to ask Claude about those only" %}{% endif %}</p>
+    <ul class="doc-results">
+      {% for d in page %}
+      <li class="{% if selected_doc and selected_doc.pk == d.pk %}on{% endif %}">
+        {% if ai_enabled %}<input type="checkbox" name="doc_ids" value="{{ d.pk }}" form="doc-form" aria-label="{% translate 'Select' %}">{% endif %}
+        <a class="doc-open" href="{{ d.url }}" hx-get="{% url 'document_view' d.pk %}" hx-target="#doc-preview" hx-push-url="{{ d.url }}"
+           onclick="document.querySelectorAll('.doc-results li.on').forEach(e=>e.classList.remove('on'));this.closest('li').classList.add('on')">
+          <strong>{{ d.title }}</strong>
+          <span class="muted small">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}{% if not company and d.company %} · {{ d.company.name }}{% endif %}</span>
+          {% if d.snippet %}<span class="snippet">{{ d.snippet }}</span>{% endif %}
+        </a>
+      </li>
+      {% empty %}<li class="muted">{% if q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents here yet." %}{% endif %}</li>{% endfor %}
+    </ul>
+    {% if page.paginator.num_pages > 1 %}
+    <p class="pager">
+      {% if page.has_previous %}<a class="btn small" href="?{{ querystring }}&page={{ page.previous_page_number }}">← {% translate "Previous" %}</a>{% endif %}
+      <span class="muted small">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn small" href="?{{ querystring }}&page={{ page.next_page_number }}">{% translate "Next" %} →</a>{% endif %}
+    </p>{% endif %}
+  </section>
+
+  <section class="docs3-preview" id="doc-preview">
+    {% if preview %}{% include "app/_document_preview.html" %}{% else %}<p class="muted docs3-empty">{% translate "Choose a document to read it here." %}</p>{% endif %}
+  </section>
 </div>
-
-<form class="card doc-search" method="get">
-  <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search inside all documents…' %}" autofocus>
-  <select name="company"><option value="">{% translate "All companies" %}</option>
-    {% for c in companies %}<option value="{{ c.pk }}" {% if selected.company == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
-  <select name="category"><option value="">{% translate "All categories" %}</option>
-    {% for value, label in categories %}<option value="{{ value }}" {% if selected.category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  <select name="folder"><option value="">{% translate "All folders" %}</option>
-    {% for f in folders %}<option value="{{ f.pk }}" {% if selected.folder == f.pk|stringformat:"s" %}selected{% endif %}>{{ f.company.name }} / {{ f.name }}</option>{% endfor %}</select>
-  <select name="year"><option value="">{% translate "Any year" %}</option>
-    {% for y in years %}<option value="{{ y }}" {% if selected.year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
-  <button class="btn primary" type="submit">{% translate "Search" %}</button>
-  {% if q or selected.company or selected.category or selected.folder or selected.year %}<a class="btn subtle" href="{% url 'documents' %}">{% translate "Clear" %}</a>{% endif %}
-</form>
-
-<p class="muted small">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %}</p>
-
-<section class="card">
-  <ul class="doc-results">
-    {% for d in page %}
-    <li>
-      <div class="doc-line">
-        <a href="{{ d.file.url }}" target="_blank" rel="noopener"><strong>{{ d.title }}</strong></a>
-        <span class="muted">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}</span>
-      </div>
-      <div class="muted small">
-        {% if d.company %}<a href="{% url 'company_detail' d.company.pk %}">{{ d.company.name }}</a>{% endif %}
-        {% if d.folder %} · 📁 <a href="?company={{ d.company_id }}&folder={{ d.folder_id }}">{{ d.folder.name }}</a>{% endif %}
-        · {{ d.original_filename }}
-        {% if perms.core.change_document %}· <a href="{% admin_change 'document' d.pk %}">{% translate "edit" %}</a>{% endif %}
-      </div>
-      {% if d.snippet %}<div class="snippet">{{ d.snippet }}</div>{% endif %}
-    </li>
-    {% empty %}<li class="muted">{% if q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents yet." %}{% endif %}</li>{% endfor %}
-  </ul>
-  {% if page.paginator.num_pages > 1 %}
-  <p class="pager">
-    {% if page.has_previous %}<a class="btn small" href="?{{ querystring }}&page={{ page.previous_page_number }}">← {% translate "Previous" %}</a>{% endif %}
-    <span class="muted small">{{ page.number }} / {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a class="btn small" href="?{{ querystring }}&page={{ page.next_page_number }}">{% translate "Next" %} →</a>{% endif %}
-  </p>
-  {% endif %}
-</section>
 {% endblock %}

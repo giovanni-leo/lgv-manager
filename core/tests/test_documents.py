@@ -147,6 +147,81 @@ class DocumentsPageTests(TestCase):
         self.assertEqual(self.client.get("/documents/").status_code, 200)
 
 
+class DocumentsBrowserTests(DocumentsPageTests):
+    """Tags | list | preview, and questions to Claude."""
+
+    def test_tags_list_and_preview(self):
+        page = self.client.get("/documents/", {"company": self.field.pk})
+        tags = {t["label"]: t["count"] for t in page.context["tags"]}
+        self.assertEqual(tags, {"All documents": 2, "Subscription agreement": 1,
+                                "Charter / certificate of incorporation": 1})
+        self.assertContains(page, "📁 Series B")
+        page = self.client.get("/documents/", {"company": self.field.pk, "doc": self.spa.pk})
+        self.assertContains(page, f'src="/documents/{self.spa.pk}/pdf/#view=FitH"')
+        pdf = self.client.get(f"/documents/{self.spa.pk}/pdf/")
+        self.assertEqual((pdf.status_code, pdf["Content-Type"]), (200, "application/pdf"))
+        self.assertTrue(pdf["Content-Disposition"].startswith("inline"))
+        panel = self.client.get(f"/documents/{self.charter.pk}/view/")
+        self.assertContains(panel, "Certificate of incorporation")
+        self.assertContains(panel, f"/documents/{self.charter.pk}/pdf/")        # Word: through a PDF copy
+
+    def test_word_file_is_shown_through_a_pdf_copy(self):
+        import shutil
+        from unittest import skipUnless  # noqa: F401
+
+        if not shutil.which("soffice"):
+            self.skipTest("LibreOffice is not installed here")
+        response = self.client.get(f"/documents/{self.charter.pk}/pdf/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content)[:5], b"%PDF-")
+        self.charter.refresh_from_db()
+        self.assertTrue(self.charter.preview.name.endswith(".pdf"))
+
+    def test_ask_claude_about_the_ticked_documents(self):
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from core.ai import claude, jobs
+        from core.ai.schemas import DocumentAnswer
+        from core.models import AiJob
+
+        with override_settings(AI_ENABLED=True):
+            response = self.client.post("/documents/ask/", {"q": "What preference do the shares have?",
+                                                            "company": self.field.pk, "doc_ids": [self.charter.pk]})
+        job = AiJob.objects.get(kind="document_question")
+        self.assertEqual(job.params["documents"], [self.charter.pk])
+        self.assertIn(f"ask={job.pk}", response["Location"])
+        answer = DocumentAnswer(answer="1x non participating (Certificate of incorporation).",
+                                document_ids=[self.charter.pk, 99999])
+        with mock.patch.object(claude, "answer_from_documents",
+                               return_value=(answer, claude.Usage(100, 20), [])) as m:
+            jobs.run_job(jobs.claim_next_job())
+        job.refresh_from_db()
+        self.assertEqual(job.status, "done", job.error)
+        self.assertEqual(m.call_args.args[2][0]["id"], self.charter.pk)            # sent as a file
+        self.assertEqual(job.params["cited"], [self.charter.pk])                   # unknown ids dropped
+        page = self.client.get(response["Location"])
+        self.assertContains(page, "1x non participating")
+        self.assertContains(page, f'hx-get="/documents/{self.charter.pk}/view/"')
+
+    def test_question_without_selection_searches_the_text(self):
+        from unittest import mock
+
+        from core.ai import claude, jobs
+        from core.ai.schemas import DocumentAnswer
+
+        job = jobs.queue_document_question("How long is the runway?", self.admin)
+        with mock.patch.object(claude, "plan_document_search", return_value=(["runway"], claude.Usage())), \
+                mock.patch.object(claude, "answer_from_documents",
+                                  return_value=(DocumentAnswer(answer="14 months.", document_ids=[self.report.pk]),
+                                                claude.Usage(), [])) as m:
+            jobs.run_job(job)
+        self.assertEqual(job.status, "done", job.error)
+        self.assertEqual([t[0] for t in m.call_args.args[1]], [self.report.pk])
+        self.assertEqual(job.summary, "14 months.")
+
+
 def tiny_xlsx():
     import io
 
@@ -197,3 +272,15 @@ class SpreadsheetTests(TestCase):
             with mock.patch.object(claude, "get_client"):
                 claude.read_cap_table("X", [], [{"title": "Archive", "filename": "a.zip",
                                                  "mime_type": "application/zip", "data": b"PK"}])
+
+
+class PreviewStateTests(DocumentsPageTests):
+    def test_not_yet_converted_is_not_a_failure(self):
+        from core.services import office
+
+        panel = self.client.get(f"/documents/{self.charter.pk}/view/")
+        self.assertNotContains(panel, "could not be converted")
+        self.assertEqual([d.pk for d in office.pending()], [self.charter.pk])
+        Document.objects.filter(pk=self.charter.pk).update(preview_failed=True)
+        self.assertContains(self.client.get(f"/documents/{self.charter.pk}/view/"), "could not be converted")
+        self.assertEqual(office.pending(), [])

@@ -1,0 +1,10 @@
+{% load i18n %}<div class="doc-answer" {% if question.running %}hx-get="{% url 'document_answer' question.job.pk %}?{% for k, v in params.items %}{% if v %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <p class="small"><strong>✨ {{ question.question }}</strong></p>
+  {% if question.running %}<p class="muted">{% translate "Claude is reading the documents…" %}</p>
+  {% elif question.job.status == "failed" %}<p class="notice">{{ question.job.error|default:_("Claude could not answer.") }}</p>
+  {% else %}
+  <div class="answer-text">{{ question.job.summary|linebreaks }}</div>
+  {% if question.cited %}<p class="small">{% translate "From" %}: {% for d in question.cited %}<a href="?{% for k, v in params.items %}{% if v %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}doc={{ d.pk }}" hx-get="{% url 'document_view' d.pk %}" hx-target="#doc-preview">{{ d.title }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  <p class="muted small">{% blocktranslate count n=question.job.params.read|default:0 %}{{ n }} document read{% plural %}{{ n }} documents read{% endblocktranslate %}</p>
+  {% endif %}
+</div>

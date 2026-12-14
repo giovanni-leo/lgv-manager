@@ -195,3 +195,14 @@ class CompanyUpdateDraft(BaseModel):
     paragraphs: list[str]  # the update, 2 to 4 paragraphs
     highlight: str         # one sentence for the key highlights, starting with the company's short name
     caveats: str           # what was missing or uncertain in the material; "" if nothing
+
+
+class DocumentSearchPlan(BaseModel):
+    """Words to look for in the documents, to answer a question."""
+
+    search_terms: list[str]
+
+
+class DocumentAnswer(BaseModel):
+    answer: str              # in the language of the question; "" never: say plainly when the documents do not tell
+    document_ids: list[int]  # the documents the answer relies on, most relevant first
