@@ -17,6 +17,17 @@
   {% block content_wrapper %}<main class="{% block main_class %}{% endblock %}">
     {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
     {% block content %}{% endblock %}</main>{% endblock %}
+  <script>
+  // Tabs inside a card: <section class="tabbed"> with <nav class="tabs2"><a data-tab="id"> and <div class="tab-panel" id="id">
+  document.addEventListener("click", function (e) {
+    const a = e.target.closest(".tabbed .tabs2 a[data-tab]");
+    if (!a) return;
+    e.preventDefault();
+    const card = a.closest(".tabbed");
+    card.querySelectorAll(":scope > .tabs2 a[data-tab]").forEach((x) => x.classList.toggle("on", x === a));
+    card.querySelectorAll(":scope > .tab-panel").forEach((p) => { p.hidden = p.id !== a.dataset.tab; });
+  });
+  </script>
   <footer class="app-version">{{ SITE_NAME }} · {{ APP_VERSION }}</footer>
 </body>
 </html>

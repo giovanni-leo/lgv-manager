@@ -2,19 +2,30 @@
 {% block title %}{{ company.name }}{% if deal.round_name %} – {{ deal.round_name }}{% endif %}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <p class="crumbs"><a href="{% url 'pipeline' %}">{% translate "Pipeline" %}</a> ›
-      <a href="{% url 'company_detail' company.pk %}">{{ company.name }}</a></p>
+  <div class="title-block">
+    <p class="crumbs"><a href="{% url 'pipeline' %}">{% translate "Pipeline" %}</a></p>
     <h1>{{ company.name }}{% if deal.round_name %} <span class="muted">{{ deal.round_name }}</span>{% endif %}</h1>
-    <div class="meta-line small muted">{{ company.sector|default:"" }}{% if company.sector and company.city %} · {% endif %}{{ company.city|default:"" }}</div>
+    <div class="meta-line small"><span class="muted">{{ company.sector|default:"" }}{% if company.sector and company.city %} · {% endif %}{{ company.city|default:"" }}{% if company.sector or company.city %} · {% endif %}{% translate "opened" %} {{ deal.opened_on|date:"Y-m-d" }}</span>
+      <a href="{% url 'company_detail' company.pk %}">{% translate "Company page" %} →</a></div>
   </div>
-  <form class="stage-picker" hx-post="{% url 'deal_stage' deal.pk %}" hx-trigger="change">
-    <label><span>{% translate "Stage" %}</span>
-      <select name="stage" {% if not perms.core.change_deal %}disabled{% endif %}>
-        {% for value, label in stages %}<option value="{{ value }}" {% if value == deal.stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select></label>
-  </form>
+  <div class="head-actions">
+    {% if perms.core.change_deal or perms.core.add_document %}
+    <details class="add-menu">
+      <summary class="btn primary">＋ {% translate "Add" %}</summary>
+      <div class="add-menu-list">
+        {% if perms.core.add_roundparticipant %}<a href="#round-card" onclick="this.closest('details').open=false;document.querySelector('#deal-{{ deal.pk }}-participants input[name=investor]')?.focus()">{% translate "Investor in the round" %}</a>{% endif %}
+        <a href="#events-card" onclick="this.closest('details').open=false">{% translate "Note, call or meeting" %}</a>
+        {% if perms.core.add_document %}<a href="{% admin_add 'document' company=company.pk deal=deal.pk %}">{% translate "Document" %}<small>{% translate "or forward the email to the app mailbox" %}</small></a>{% endif %}
+        {% if perms.core.add_contact %}<a href="{% admin_add 'contact' company=company.pk %}">{% translate "Person" %}</a>{% endif %}
+        {% if perms.core.add_fundinground %}<a href="{% admin_add 'fundinground' company=company.pk %}">{% translate "Past financing round" %}</a>{% endif %}
+        {% if perms.core.change_deal and perms.core.change_company and not deal.portfolio_company %}<a href="{% url 'deal_to_portfolio' deal.pk %}">{% translate "Bring to portfolio" %}<small>{% translate "the round is closed and we invested" %}</small></a>{% endif %}
+        {% if perms.core.change_deal %}<a href="{% admin_change 'deal' deal.pk %}">{% translate "All fields of the deal" %}<small>{% translate "in Data" %}</small></a>{% endif %}
+      </div>
+    </details>
+    {% endif %}
+  </div>
 </div>
+{% include "app/deal/_stages.html" %}
 
 {% if deal.portfolio_company %}
 <p class="notice">{% translate "Invested: the round is in the portfolio." %}
@@ -27,11 +38,17 @@
 
 {% if pending %}<p class="notice"><a href="#suggestions-card">{% blocktranslate count n=pending|length %}{{ n }} suggestion from Claude to review{% plural %}{{ n }} suggestions from Claude to review{% endblocktranslate %} ↓</a></p>{% endif %}
 
+{% include "app/deal/_round.html" %}
+
 <div class="split">
   <div class="split-main">
-    {% include "app/deal/_round.html" %}
-    {% include "app/deal/_participants.html" %}
-    {% include "app/_funding_rounds.html" %}
+    <section class="card tabbed" id="round-card">
+      <header><h2>{% translate "Round and investors" %}</h2></header>
+      <nav class="tabs2"><a href="#tab-participants" data-tab="tab-participants" class="on">{% translate "Investors in this round" %} <span class="count">{{ ds.participants|length }}</span></a>
+        <a href="#tab-history" data-tab="tab-history">{% translate "Funding history of the company" %}</a></nav>
+      <div class="tab-panel" id="tab-participants">{% include "app/deal/_participants.html" %}</div>
+      <div class="tab-panel" id="tab-history" hidden>{% include "app/_funding_rounds.html" %}</div>
+    </section>
     {% include "app/_events.html" %}
     {% include "app/_documents_card.html" %}
     {% include "app/_suggestions.html" %}

@@ -1,0 +1,7 @@
+{% load i18n %}<nav class="stages" aria-label="{% translate 'Stage' %}">
+  {% for value, label in funnel %}<button type="button" class="stage{% if value == deal.stage %} on{% elif value in passed_stages %} done{% endif %}"
+    {% if perms.core.change_deal and value != deal.stage %}hx-post="{% url 'deal_stage' deal.pk %}" hx-vals='{"stage": "{{ value }}"}'{% else %}disabled{% endif %}>{{ label }}</button>{% endfor %}
+  <span class="stage-sep"></span>
+  {% for value, label in parked %}<button type="button" class="stage parked{% if value == deal.stage %} on{% endif %}"
+    {% if perms.core.change_deal and value != deal.stage %}hx-post="{% url 'deal_stage' deal.pk %}" hx-vals='{"stage": "{{ value }}"}'{% else %}disabled{% endif %}>{{ label }}</button>{% endfor %}
+</nav>

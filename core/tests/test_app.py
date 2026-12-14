@@ -360,8 +360,11 @@ class CompanyOverviewTests(TestCase):
     def test_deal_page_shows_the_company(self):
         deal = Deal.objects.create(company=self.co, round_name="Series A")
         page = self.client.get(f"/deals/{deal.pk}/")
-        self.assertContains(page, "About NeuroPath SA")
+        self.assertContains(page, "<h2>Company</h2>")
         self.assertContains(page, "Blood test for early detection")
+        self.assertContains(page, '<dl class="kpis">')                       # the round's key figures
+        self.assertContains(page, 'class="stage on"')                        # the stages, current one marked
+        self.assertContains(page, "Round and investors")
 
     def test_menu_highlights_pipeline_for_prospects(self):
         html = self.client.get(f"/companies/{self.co.pk}/").content.decode()

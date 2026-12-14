@@ -1,13 +1,11 @@
-{% load i18n vc %}<section class="card" id="deal-{{ deal.pk }}-round">
-  <header><h2>{% translate "Round" %}</h2>
-    {% if perms.core.change_deal %}<button class="btn small" hx-get="{% url 'section' 'deal' deal.pk 'round' %}?edit=1" hx-target="#deal-{{ deal.pk }}-round" hx-swap="outerHTML">{% translate "Edit" %}</button>{% endif %}</header>
-  <dl class="facts">
-    <div><dt>{% translate "Round size" %}</dt><dd>{{ deal.round_size|money:deal.currency }}</dd></div>
-    <div><dt>{% translate "Pre-money" %}</dt><dd>{{ deal.pre_money|money:deal.currency }}</dd></div>
-    <div><dt>{% translate "Post-money" %}</dt><dd>{{ ds.post_money|money:deal.currency }}</dd></div>
-    <div class="{{ deal.deadline|due_class }}"><dt>{% translate "Deadline" %}</dt>
-      <dd>{{ deal.deadline|date:"Y-m-d"|default:"–" }}{% if deal.deadline %}<small>{{ deal.deadline|days_left }}</small>{% endif %}</dd></div>
-    <div><dt>{% translate "Our ticket" %}</dt><dd>{{ deal.proposed_ticket|money:deal.currency }}</dd></div>
-    <div><dt>{% translate "Our stake" %}</dt><dd>{{ ds.implied_stake_pct|pct }}<small>{% translate "ticket / post-money" %}</small></dd></div>
+{% load i18n vc %}<div class="kpi-block" id="deal-{{ deal.pk }}-round">
+  {% if perms.core.change_deal %}<button class="btn small subtle kpi-edit" hx-get="{% url 'section' 'deal' deal.pk 'round' %}?edit=1" hx-target="#deal-{{ deal.pk }}-round" hx-swap="outerHTML">✎ {% translate "Edit the round" %}</button>{% endif %}
+  <dl class="kpis">
+    <div class="kpi"><dt>{% translate "Round size" %}</dt><dd>{{ deal.round_size|money:deal.currency }}<small>{{ deal.round_name|default:"" }}&nbsp;</small></dd></div>
+    <div class="kpi"><dt>{% translate "Pre-money" %} · {% translate "post" %}</dt><dd>{{ deal.pre_money|money:deal.currency }}<small>{% if ds.post_money %}{% translate "post-money" %} {{ ds.post_money|money:deal.currency }}{% else %}&nbsp;{% endif %}</small></dd></div>
+    <div class="kpi"><dt>{% translate "Our ticket" %}</dt><dd>{{ deal.proposed_ticket|money:deal.currency }}<small>{% if ds.implied_stake_pct %}{{ ds.implied_stake_pct|pct }} {% translate "of the company" %}{% else %}&nbsp;{% endif %}</small></dd></div>
+    <div class="kpi"><dt>{% translate "Committed" %}</dt><dd>{{ ds.committed|money:deal.currency }}<small>{% if ds.committed_pct is not None %}{{ ds.committed_pct }}% {% translate "of the round" %}{% else %}{% translate "committed or signed" %}{% endif %}</small></dd></div>
+    <div class="kpi {{ deal.deadline|due_class }}"><dt>{% translate "Deadline" %}</dt><dd>{{ deal.deadline|date:"Y-m-d"|default:"–" }}<small>{% if deal.deadline %}{{ deal.deadline|days_left }}{% else %}&nbsp;{% endif %}</small></dd></div>
+    <div class="kpi"><dt>{% translate "Lead investor" %}</dt><dd class="kpi-text">{{ ds.lead.co_investor.name|default:"–" }}<small>{% for p in ds.strategics %}{{ p.co_investor.name }}{% if not forloop.last %}, {% endif %}{% empty %}&nbsp;{% endfor %}</small></dd></div>
   </dl>
-</section>
+</div>

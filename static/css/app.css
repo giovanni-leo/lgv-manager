@@ -359,3 +359,19 @@ dl.pairs dd small { display: block; font-weight: 400; color: var(--muted); font-
 .docs li.doc-row > span { flex-shrink: 0; font-size: .85rem; }
 .report-box { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid var(--line); }
 .report-box p { margin: .15rem 0; }
+/* Deal page: stages, key figures of the round, cards inside tabs */
+.stages { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin: -.2rem 0 .9rem; }
+.stages .stage { font: inherit; font-size: .85rem; padding: .3rem .8rem; border: 1px solid var(--line); background: var(--card);
+  color: var(--muted); border-radius: 999px; cursor: pointer; }
+.stages .stage:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.stages .stage.done { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.stages .stage.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; cursor: default; }
+.stages .stage.parked.on { background: var(--muted); border-color: var(--muted); }
+.stages .stage:disabled { cursor: default; }
+.stage-sep { width: 1px; height: 1.3rem; background: var(--line); margin: 0 .4rem; }
+.kpi-block { position: relative; }
+.kpi-block .kpi-edit { position: absolute; right: 0; top: -1.9rem; }
+.tab-panel > .card { border: 0; padding: 0; margin: 0; background: none; }
+.tab-panel > .card > header h2 { display: none; }
+.tab-panel > .card > header { margin: 0; justify-content: flex-end; }
+.tab-panel > .card > header:not(:has(a, button)) { display: none; }

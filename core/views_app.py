@@ -122,6 +122,10 @@ def deal_context(request, deal):
         "nav_section": "pipeline",
         "deal": deal, "company": deal.company, "ds": ds,
         "stages": DealStage.choices,
+        "funnel": [(s.value, s.label) for s in FUNNEL_STAGES],
+        "parked": [(s.value, s.label) for s in (DealStage.ON_HOLD, DealStage.PASSED)],
+        "passed_stages": [s.value for s in FUNNEL_STAGES[:[x.value for x in FUNNEL_STAGES].index(deal.stage)]]
+        if deal.stage in [x.value for x in FUNNEL_STAGES] else [],
         "contacts": _deal_contacts(deal, ds.participants),
         "funding_rounds": deal.company.funding_rounds.prefetch_related("investors__co_investor"),
         "existing_investors": [k for k in known_investors(deal.company)

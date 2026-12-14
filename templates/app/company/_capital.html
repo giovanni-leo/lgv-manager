@@ -1,4 +1,4 @@
-{% load i18n vc %}<section class="card" id="capital-card">
+{% load i18n vc %}<section class="card tabbed" id="capital-card">
   <header><h2>{% translate "Capital and our position" %}</h2>
     {% if company.cap_table_detail == "full" %}<span class="badge">{% translate "full detail" %}</span>{% else %}<span class="badge">{% translate "simple detail" %}</span>{% endif %}</header>
   <nav class="tabs2" role="tablist">
@@ -53,12 +53,3 @@
 
   <div class="tab-panel" id="cap-investors" hidden>{% include "app/company/_investors_body.html" %}</div>
 </section>
-<script>
-document.querySelectorAll("#capital-card .tabs2 a").forEach(function (a) {
-  a.addEventListener("click", function (e) {
-    e.preventDefault();
-    document.querySelectorAll("#capital-card .tabs2 a").forEach(function (x) { x.classList.toggle("on", x === a); });
-    document.querySelectorAll("#capital-card .tab-panel").forEach(function (p) { p.hidden = p.id !== a.dataset.tab; });
-  });
-});
-</script>
