@@ -31,6 +31,15 @@ GROUPS = [
 ]
 
 
+class OptionalOTPMixin:
+    """The Data section asks for the second factor, unless REQUIRE_2FA is switched off (tests only)."""
+
+    def has_permission(self, request):
+        if not getattr(settings, "REQUIRE_2FA", True):
+            return request.user.is_active and request.user.is_staff
+        return super().has_permission(request)
+
+
 class OrderedMenuMixin:
     def get_app_list(self, request, app_label=None):
         apps = super().get_app_list(request, app_label)
@@ -58,7 +67,7 @@ class OrderedMenuMixin:
 def patch_admin_site(site):
     if not isinstance(site, AdminSiteOTPRequiredMixin):
         site.__class__ = type(
-            "VCAdminSite", (OrderedMenuMixin, AdminSiteOTPRequiredMixin, site.__class__), {}
+            "VCAdminSite", (OrderedMenuMixin, OptionalOTPMixin, AdminSiteOTPRequiredMixin, site.__class__), {}
         )
     site.site_header = settings.SITE_NAME
     site.site_title = settings.SITE_NAME

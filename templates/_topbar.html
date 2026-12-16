@@ -1,7 +1,7 @@
 {% load i18n %}<header class="topbar">
   <div class="topbar-left">
     <a class="brand" href="{% url 'home' %}">{{ SITE_NAME }}<span class="brand-version" title="{{ APP_VERSION }}">{{ APP_VERSION_NUMBER }}</span></a>
-    {% if user.is_authenticated and user.is_verified %}
+    {% if signed_in %}
       {% if active_fund %}
       <form class="fund-select" method="post" action="{% url 'fund_select' %}">{% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -20,7 +20,7 @@
     {% endif %}
   </div>
 
-  {% if user.is_authenticated and user.is_verified %}
+  {% if signed_in %}
   <nav>
     {% url 'home' as home_url %}{% url 'pipeline' as pipeline_url %}{% url 'portfolio' as portfolio_url %}{% url 'manual' as manual_url %}
     <a href="{{ home_url }}" {% if request.path == home_url %}aria-current="page"{% endif %}>{% translate "Home" %}</a>

@@ -4,7 +4,7 @@ from io import StringIO
 
 from django.contrib.auth.models import Group, User
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django_otp import DEVICE_ID_SESSION_KEY
 from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
@@ -294,3 +294,27 @@ class BackgroundRequestTests(TestCase):
         response = self.client.get("/", HTTP_HX_REQUEST="true")
         self.assertEqual(response.status_code, 204)
         self.assertTrue(response["HX-Redirect"].startswith("/account/login/"))
+
+
+class WithoutTwoFactorTests(TestCase):
+    """REQUIRE_2FA=0 (tests only): a password is enough, and the app works normally."""
+
+    def setUp(self):
+        from core.models import InvestingEntity
+
+        InvestingEntity.objects.create(name="LGV2", code="LGV2", kind="fund", base_currency="EUR")
+        self.user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+
+    @override_settings(REQUIRE_2FA=False)
+    def test_pages_menu_and_data_without_a_second_factor(self):
+        self.client.force_login(self.user)
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'href="/pipeline/"')                 # the menu is there
+        self.assertContains(page, 'id="fund-picker"')                  # and the fund menu
+        self.assertEqual(self.client.get("/admin/").status_code, 200)  # Data opens too
+
+    def test_with_two_factor_a_password_is_not_enough(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get("/")["Location"], "/account/two_factor/setup/")
+        self.assertNotEqual(self.client.get("/admin/").status_code, 200)
