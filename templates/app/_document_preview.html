@@ -38,7 +38,7 @@
       {% if d.company %} · <a href="{% url 'company_detail' d.company.pk %}">{{ d.company.name }}</a>{% endif %}
       {% if d.folder %} · 📁 {{ d.folder.name }}{% endif %} · {{ d.original_filename }}</p></div>
   <div class="head-actions">
-    <a class="btn small" href="{{ d.file.url }}" download>⬇ {% translate "Original" %}</a>
+    <a class="btn small" href="{{ d.file.url }}" download title="{% if preview.kind == "office" %}{% translate "The file as uploaded" %} ({{ d.original_filename }}), {% translate "not the PDF copy shown here" %}{% else %}{{ d.original_filename }}{% endif %}">⬇ {% translate "Download" %}</a>
     {% if preview.pdf_url %}<a class="btn small subtle" href="{{ preview.pdf_url }}" target="_blank" rel="noopener">↗ {% translate "Full screen" %}</a>{% endif %}
     {% if perms.core.delete_document and not preview.trashed and not preview.filing %}<button class="btn small subtle" form="trash-one" title="{% translate 'Move to the trash (restorable for 30 days)' %}">🗑 {% translate "Delete" %}</button>{% endif %}
   </div>

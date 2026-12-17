@@ -208,7 +208,7 @@ The **Documents** page is made for browsing, in three columns separated by thin 
 - **Left:** choose a company (or all), then a **tag**: investor reports, cap tables, agreements, board material, financial statements, charter… When a company is chosen, its **folders** appear below (e.g. *Series B*, with all the papers of that round). Below them, the **drop zone** for uploading, and **New folder**.
 - **Middle:** the documents, as **thumbnails** (▦, the first page) or as a **list** (☰), switched above the list and remembered on each computer. Next to it, the order: date of the document, date uploaded, name (when searching, also the most relevant). Click a document to read it.
 - **Choosing several**, as in Paperbrain: **Ctrl+click** (Cmd+click on a Mac) adds or removes one, **Shift+click** takes all those in between. On a tablet, press **Select** first, then tap them. **All** takes the whole page, **Done** or Esc clears the choice. With two or more chosen, the right column lists them and lets you give them all one tag (or, in To verify, file or delete them). Search and Ask Claude then look only at the chosen ones.
-- **Right:** the document itself: PDFs page by page; Word, Excel and PowerPoint through a PDF copy made by the server (a few seconds the first time); images as they are. **Original** downloads the file.
+- **Right:** the document itself: PDFs page by page; Word, Excel and PowerPoint through a PDF copy made by the server (a few seconds the first time); images as they are. **Download** gives the file as it was uploaded (for Word, Excel and PowerPoint the real file, not the PDF copy).
 
 Above the list, a box for your words or your question, and two buttons (Enter only starts a new line, so nothing starts by mistake). Both work on **the documents listed below** (the company, tag and folder chosen on the left), or **only on the chosen ones** if at least one is chosen; the line next to the buttons says which.
 
@@ -264,6 +264,6 @@ The text of these documents and emails is sent to Anthropic. Calculations (cap t
 | A warning under the capital table | In full detail: check that every class has its issued shares and that our shares match the share register. |
 | An email does not appear in **Inbox** | Check that it was sent from an authorised address to the fund's address; wait two minutes. |
 | "Company not recognised" on an email | In **Inbox**, choose the company and click **Analyse again**. |
-| A Word or Excel file cannot be shown | Click **Original** to download it. |
+| A Word or Excel file cannot be shown | Click **Download** to get it. |
 
 For the administrator: installation, updates, backups and the Claude and mailbox settings are described in the deployment guide (DEPLOY.md in the code repository).
