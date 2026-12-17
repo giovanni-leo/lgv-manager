@@ -2,7 +2,7 @@
 {% block title %}{% translate "Settings" %} · {{ SITE_NAME }}{% endblock %}
 {% block content %}
 <h1>{% translate "Settings" %}</h1>
-<section class="card narrow">
+<section class="card slim">
   <h2>{% translate "Filing new documents" %}</h2>
   <p>{% blocktranslate %}Files dropped on the Documents page without both a company and a tag, and the attachments of emails, wait in <a href="/documents/?review=1">To verify</a>. Each one gets a suggested company and tag, each with a confidence from 0 to 100%.{% endblocktranslate %}</p>
   <form method="post">{% csrf_token %}

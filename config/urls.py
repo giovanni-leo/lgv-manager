@@ -5,7 +5,8 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 from two_factor.urls import urlpatterns as tf_urls
 
-from core import funds, views, views_ai, views_app, views_documents, views_fund_reports, views_funds, views_merge, views_reports, views_rounds
+from core import (funds, views, views_ai, views_app, views_documents, views_fund_reports, views_funds, views_merge,
+                  views_reports, views_rounds, views_users)
 from core.views_auth import FundQRGeneratorView, FundSetupView
 from core.admin_site import patch_admin_site
 
@@ -56,6 +57,10 @@ urlpatterns = [
     path("companies/<int:pk>/", views_app.company_detail, name="company_detail"),
     path("companies/<int:pk>/merge/", views_merge.company_merge, name="company_merge"),
     path("funds/", views_funds.fund_list, name="fund_list"),
+    path("users/", views_users.user_list, name="user_list"),
+    path("users/add/", views_users.user_add, name="user_add"),
+    path("users/<int:pk>/", views_users.user_save, name="user_save"),
+    path("users/<int:pk>/reset-2fa/", views_users.user_reset_two_factor, name="user_reset_two_factor"),
     path("funds/new/", views_funds.fund_edit, name="fund_new"),
     path("funds/<int:pk>/", views_funds.fund_edit, name="fund_edit"),
     path("reports/", views_reports.reports_overview, name="reports"),

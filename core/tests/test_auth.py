@@ -318,3 +318,43 @@ class WithoutTwoFactorTests(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get("/")["Location"], "/account/two_factor/setup/")
         self.assertNotEqual(self.client.get("/admin/").status_code, 200)
+
+
+class UsersPageTests(TestCase):
+    def setUp(self):
+        from core.models import InvestingEntity
+
+        self.admin = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        verified_client(self.client, self.admin)
+        self.fund = InvestingEntity.objects.create(name="Lake Growth Ventures 2", code="LGV2", kind="fund")
+        self.james = User.objects.create_user("james", "j@example.com", "a-long-test-password")
+        assign_role(self.james, "viewer")
+
+    def test_change_role_funds_and_add(self):
+        from core.roles import role_of
+
+        page = self.client.get("/users/")
+        self.assertContains(page, "james")
+        self.assertContains(self.client.get("/"), 'href="/users/"')                   # in the user menu
+        self.client.post(f"/users/{self.james.pk}/", {"role": "editor", "is_active": "on", "funds": [self.fund.pk]})
+        self.james.refresh_from_db()
+        self.assertEqual((role_of(self.james), list(self.james.funds.all())), ("editor", [self.fund]))
+        self.client.post(f"/users/{self.james.pk}/", {"role": "admin", "is_active": "on"})
+        self.james.refresh_from_db()
+        self.assertTrue(self.james.is_superuser)
+        r = self.client.post("/users/add/", {"username": "daniel", "role": "viewer", "funds": [self.fund.pk]}, follow=True)
+        self.assertContains(r, "One-time password")
+        self.assertEqual(role_of(User.objects.get(username="daniel")), "viewer")
+
+    def test_cannot_lock_out(self):
+        r = self.client.post(f"/users/{self.admin.pk}/", {"role": "viewer", "is_active": "on"}, follow=True)
+        self.assertContains(r, "your own administrator role")
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_superuser)
+
+    def test_only_admins(self):
+        self.james.funds.add(self.fund)
+        verified_client(self.client, self.james)
+        self.assertEqual(self.client.get("/users/").status_code, 403)
+        self.assertEqual(self.client.post(f"/users/{self.james.pk}/", {"role": "admin", "is_active": "on"}).status_code, 403)
+        self.assertNotContains(self.client.get("/"), 'href="/users/"')

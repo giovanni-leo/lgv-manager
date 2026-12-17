@@ -469,7 +469,7 @@ body.dragging-files [data-drop-category], body.dragging-files [data-drop-folder]
 .filing-grid label { display: flex; flex-direction: column; font-size: .78rem; color: var(--muted); gap: .15rem; }
 .filing-grid input, .filing-grid select { width: 100%; }
 .filing-buttons { display: flex; gap: .4rem; align-items: center; margin-top: .5rem !important; }
-.card.narrow { max-width: 46rem; }
+.card.slim { max-width: 46rem; }
 
 /* Documents: thumbnails or names, selection as in Paperbrain */
 .list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; margin: 0 0 .5rem; }
@@ -556,3 +556,10 @@ body.dragging-docs [data-drop-category]:not([data-drop-category=""]), body.dragg
 body.dragging-docs [data-drop-trash] { outline: 1px dashed var(--line); outline-offset: -1px; }
 .drag-badge { position: fixed; top: -100px; left: -100px; padding: .3rem .7rem; border-radius: 999px; background: var(--accent);
   color: #fff; font: 600 .8rem/1.2 system-ui, sans-serif; }
+
+/* Users */
+.users-table td { vertical-align: top; }
+.users-table tr.inactive td { opacity: .55; }
+.fund-ticks { display: flex; flex-wrap: wrap; gap: .2rem .7rem; }
+.add-user { margin-top: 1rem; }
+.fund-ticks[hidden] { display: none; }

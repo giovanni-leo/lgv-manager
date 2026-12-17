@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Users" %} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "Users" %}</h1></div>
+<p class="muted small">{% for r, help in roles %}<strong>{{ r }}</strong>: {{ help }}{% if not forloop.last %} · {% endif %}{% endfor %}.
+  {% translate "Viewers and editors see only the funds ticked for them." %} {% translate "Changes apply at their next page." %}</p>
+
+<div class="table-scroll card"><table class="list users-table">
+  <thead><tr><th>{% translate "User" %}</th><th>{% translate "Role" %}</th><th>{% translate "Funds they see" %}</th>
+    <th>{% translate "Active" %}</th><th>{% translate "Two-factor" %}</th><th>{% translate "Last login" %}</th><th></th></tr></thead>
+  <tbody>{% for u in users %}<tr class="{% if not u.is_active %}inactive{% endif %}">
+    <td><strong>{{ u.get_full_name|default:u.username }}</strong>{% if u == user %} <span class="muted small">({% translate "you" %})</span>{% endif %}
+      <br><span class="muted small">{{ u.username }}{% if u.email %} · {{ u.email }}{% endif %}</span></td>
+    <td><select name="role" form="u-{{ u.pk }}" aria-label="{% translate 'Role' %}">
+      {% for r, help in roles %}<option value="{{ r }}"{% if u.role == r %} selected{% endif %}>{{ r }}</option>{% endfor %}
+      {% if not u.role %}<option value="" selected>—</option>{% endif %}</select></td>
+    <td class="user-funds">{% if u.role == "admin" %}<span class="muted small">{% translate "all (administrator)" %}</span>{% endif %}
+      <span class="fund-ticks"{% if u.role == "admin" %} hidden{% endif %}>{% for f in funds_all %}<label class="small"><input type="checkbox" name="funds" value="{{ f.pk }}" form="u-{{ u.pk }}"{% if f.pk in u.fund_ids %} checked{% endif %}> {{ f.code|default:f.name }}</label>{% empty %}<span class="muted small">{% translate "no fund yet" %}</span>{% endfor %}</span></td>
+    <td><input type="checkbox" name="is_active" form="u-{{ u.pk }}" aria-label="{% translate 'Active' %}"{% if u.is_active %} checked{% endif %}></td>
+    <td>{% if u.two_factor %}✓ <form method="post" action="{% url 'user_reset_two_factor' u.pk %}" class="inline" onsubmit="return confirm('{% translate "Reset two-factor login? At the next login they set it up again (e.g. after losing their phone)." %}')">{% csrf_token %}<button class="link-button small" type="submit">{% translate "reset" %}</button></form>{% else %}<span class="muted small">{% translate "not yet" %}</span>{% endif %}</td>
+    <td class="small">{{ u.last_login|date:"Y-m-d"|default:"–" }}</td>
+    <td><form method="post" action="{% url 'user_save' u.pk %}" id="u-{{ u.pk }}">{% csrf_token %}<button class="btn small">{% translate "Save" %}</button></form></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+
+<section class="card slim add-user">
+  <h2>{% translate "New user" %}</h2>
+  <form method="post" action="{% url 'user_add' %}">{% csrf_token %}
+    <div class="filing-grid">
+      <label>{% translate "User name" %}<input name="username" required autocomplete="off"></label>
+      <label>{% translate "First name" %}<input name="first_name"></label>
+      <label>{% translate "Last name" %}<input name="last_name"></label>
+      <label>{% translate "Email" %}<input name="email" type="email"></label>
+      <label>{% translate "Role" %}<select name="role">{% for r, help in roles %}<option value="{{ r }}"{% if r == "viewer" %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
+    </div>
+    {% if funds_all %}<p class="small">{% translate "Funds they see" %}: {% for f in funds_all %}<label><input type="checkbox" name="funds" value="{{ f.pk }}"> {{ f.code|default:f.name }}</label> {% endfor %}</p>{% endif %}
+    <p><button class="btn primary small">{% translate "Create" %}</button>
+      <span class="muted small">{% translate "A one-time password is shown once: send it privately." %}</span></p>
+  </form>
+</section>
+<script>
+  // An administrator sees every fund: the fund boxes are hidden while "admin" is chosen.
+  document.querySelectorAll('.users-table select[name="role"]').forEach((sel) => sel.addEventListener("change", () => {
+    const ticks = sel.closest("tr").querySelector(".fund-ticks");
+    if (ticks) ticks.hidden = sel.value === "admin";
+  }));
+</script>
+{% endblock %}
