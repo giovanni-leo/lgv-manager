@@ -124,3 +124,19 @@ def admin_change(context, model, pk):
     from django.urls import reverse
 
     return f"{reverse(f'admin:core_{model}_change', args=[pk])}?{urlencode({'next': _page_path(context['request'])})}"
+
+
+@register.filter
+def confidence_level(value):
+    """CSS level of a suggestion's confidence (0-1): high, medium or low."""
+    if value is None:
+        return "low"
+    return "high" if value >= 0.85 else "medium" if value >= 0.6 else "low"
+
+
+@register.filter
+def confidence(value):
+    """0.92 -> 92%; 1.0 is what the person chose."""
+    if value is None:
+        return "–"
+    return "chosen" if value >= 1 else f"{round(value * 100)}%"

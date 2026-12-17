@@ -10,27 +10,15 @@
         {% for c in companies %}<option value="{{ c.pk }}" {% if params.company == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
       </select><noscript><button class="btn small">OK</button></noscript>
     </form>
+    <nav class="tag-list to-verify-nav">
+      <a href="{{ to_verify.url }}" class="{% if review %}on{% endif %}{% if to_verify.count %} has-pending{% endif %}">📥 {% translate "To verify" %}<span class="count">{{ to_verify.count }}</span></a>
+    </nav>
     <nav class="tag-list">
-      {% for t in tags %}<a href="{{ t.url }}" data-drop-category="{{ t.value }}" class="{% if params.category == t.value and not params.folder %}on{% endif %}">{% translate t.label %}<span class="count">{{ t.count }}</span></a>{% endfor %}
+      {% for t in tags %}<a href="{{ t.url }}" data-drop-category="{{ t.value }}" class="{% if params.category == t.value and not params.folder and not review %}on{% endif %}">{% translate t.label %}<span class="count">{{ t.count }}</span></a>{% endfor %}
     </nav>
     {% if folders %}<h3 class="muted small">{% translate "Folders" %}</h3>
     <nav class="tag-list">{% for f in folders %}<a href="{{ f.url }}" data-drop-folder="{{ f.pk }}" class="{% if params.folder == f.pk|stringformat:'s' %}on{% endif %}">📁 {{ f.name }}<span class="count">{{ f.n }}</span></a>{% endfor %}</nav>{% endif %}
-    {% if perms.core.add_document %}
-    <div class="dropzone" id="dropzone" tabindex="0" role="button" data-url="{% url 'document_upload' %}"
-         data-company="{{ params.company }}" data-category="{{ params.category }}" data-folder="{{ params.folder }}">
-      {% if not company %}<select id="drop-company" aria-label="{% translate 'Company the documents belong to' %}" onclick="event.stopPropagation()">
-        <option value="">{% translate "Company…" %}</option>
-        {% for c in upload_companies %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
-      </select>{% endif %}
-      <span class="dropzone-text">{% translate "Drop files or folders here, or click to choose files" %}</span>
-      <button type="button" class="link-button small" id="drop-folder-btn">{% translate "or choose a folder" %}</button>
-      <span class="muted small dropzone-hint">{% if params.folder %}{% translate "They go into the folder chosen above." %}{% elif params.category %}{% translate "They get the tag chosen above. Drop on another tag to give them that one." %}{% else %}{% translate "Drop on a tag to give them that tag. A dropped folder becomes a folder here." %}{% endif %}</span>
-      <input type="file" id="drop-files" multiple hidden>
-      <input type="file" id="drop-dir" webkitdirectory multiple hidden>
-      <div class="dropzone-status small" id="drop-status" aria-live="polite"></div>
-    </div>
-    {% if company %}<p class="docs3-actions"><a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a></p>{% endif %}
-    {% endif %}
+    {% if perms.core.add_document and company %}<p class="docs3-actions"><a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a></p>{% endif %}
   </aside>
 
   <div class="col-resizer" data-col="1" tabindex="0" title="{% translate 'Drag to resize, double-click to reset' %}" role="separator" aria-orientation="vertical" aria-label="{% translate 'Width of the tag column' %}"></div>
@@ -41,28 +29,62 @@
       {% if params.category %}<input type="hidden" name="category" value="{{ params.category }}">{% endif %}
       {% if params.folder %}<input type="hidden" name="folder" value="{{ params.folder }}">{% endif %}
       {% if params.year %}<input type="hidden" name="year" value="{{ params.year }}">{% endif %}
+      {% if review %}<input type="hidden" name="review" value="1">{% endif %}
       <textarea name="q" rows="2" id="doc-q" placeholder="{% translate 'Words to find, or a question for Claude…' %}" autocomplete="off">{{ q }}</textarea>
       <div class="docs3-search-actions">
         <button class="btn" type="submit" id="doc-search">{% translate "Search" %}</button>
-        {% if ai_enabled %}<button class="btn primary" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
+        {% if ai_enabled and not review %}<button class="btn primary" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
         <span class="muted small" id="doc-scope" data-total="{{ total }}"></span>
         {% if ai_enabled %}<a class="small" href="{% url 'document_questions' %}">{% translate "Questions and costs" %}</a>{% endif %}
       </div>
     </form>
+    {% if perms.core.add_document %}
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" data-url="{% url 'document_upload' %}"
+         data-company="{{ params.company }}" data-category="{% if not review %}{{ params.category }}{% endif %}" data-folder="{% if not review %}{{ params.folder }}{% endif %}" data-review="{{ to_verify.url }}">
+      <div class="dropzone-row">
+        <span class="dropzone-text">⤓ {% translate "Drop files or folders here, or click to choose files" %}</span>
+        <button type="button" class="link-button small" id="drop-folder-btn">{% translate "or a folder" %}</button>
+        {% if not company %}<select id="drop-company" aria-label="{% translate 'Company the documents belong to' %}" onclick="event.stopPropagation()">
+          <option value="">{% if ai_enabled %}{% translate "Company: Claude suggests it" %}{% else %}{% translate "Company: suggested from the names" %}{% endif %}</option>
+          {% for c in upload_companies %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
+        </select>{% endif %}
+      </div>
+      <span class="muted small dropzone-hint">{% if company and params.category and not review %}{% translate "They are filed straight away, with this company and tag." %}{% elif company %}{% translate "They wait in To verify with a suggested tag. Drop on a tag on the left to file them straight away with it." %}{% else %}{% translate "They wait in To verify, with a suggested company and tag." %}{% endif %}</span>
+      <input type="file" id="drop-files" multiple hidden>
+      <input type="file" id="drop-dir" webkitdirectory multiple hidden>
+      <div class="dropzone-status small" id="drop-status" aria-live="polite"></div>
+    </div>
+    {% endif %}
     {% if question %}{% include "app/_document_answer.html" %}{% endif %}
+    {% if review %}
+    <div class="review-bar">
+      <strong>{% translate "To verify" %}</strong>
+      <span class="muted small">{% blocktranslate count n=total %}{{ n }} document waits for its company and tag{% plural %}{{ n }} documents wait for their company and tag{% endblocktranslate %}{% if to_verify.reading %} · <span id="reading" data-reading="{{ to_verify.reading }}">{% blocktranslate count n=to_verify.reading %}Claude is reading {{ n }}…{% plural %}Claude is reading {{ n }}…{% endblocktranslate %}</span>{% endif %}</span>
+      {% if total and perms.core.change_document %}<span class="review-actions">
+        <button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_file_suggested' %}" id="file-ticked" disabled>✓ {% translate "File the ticked as suggested" %}</button>
+        {% if perms.core.delete_document %}<button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_discard' %}" id="discard-ticked" disabled onclick="return confirm('{% translate "Delete the ticked documents?" %}')">{% translate "Delete" %}</button>{% endif %}
+        <label class="small"><input type="checkbox" id="tick-all"> {% translate "all" %}</label></span>{% endif %}
+      {% if user.is_superuser %}<a class="small" href="{% url 'filing_settings' %}">{% translate "Automatic filing" %}</a>{% endif %}
+    </div>
+    {% else %}
     <p class="muted small">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %} · {% translate "tick documents to search or ask Claude about those only" %}</p>
+    {% endif %}
     <ul class="doc-results">
       {% for d in page %}
       <li class="{% if selected_doc and selected_doc.pk == d.pk %}on{% endif %}">
         <input type="checkbox" name="doc_ids" value="{{ d.pk }}" form="doc-form" aria-label="{% translate 'Select' %}"{% if d.pk in ticked %} checked{% endif %}>
         <a class="doc-open" href="{{ d.url }}" hx-get="{% url 'document_view' d.pk %}" hx-target="#doc-preview" hx-push-url="{{ d.url }}"
            onclick="document.querySelectorAll('.doc-results li.on').forEach(e=>e.classList.remove('on'));this.closest('li').classList.add('on')">
-          <strong>{{ d.title }}</strong>
-          <span class="muted small">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}{% if not company and d.company %} · {{ d.company.name }}{% endif %}</span>
+          <strong>{% if review %}{{ d.suggested_title|default:d.title }}{% else %}{{ d.title }}{% endif %}</strong>
+          {% if review %}<span class="muted small">{{ d.source_path|default:d.original_filename }}</span>{% else %}<span class="muted small">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}{% if not company and d.company %} · {{ d.company.name }}{% endif %}</span>{% endif %}
           {% if d.snippet %}<span class="snippet">{{ d.snippet }}</span>{% endif %}
+          {% if review %}{% include "app/_filing_suggestion.html" %}{% endif %}
         </a>
+        {% if review and d.suggested_company_id and perms.core.change_document %}<form method="post" action="{% url 'documents_file_suggested' %}" class="file-one">{% csrf_token %}
+          <input type="hidden" name="doc_ids" value="{{ d.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="btn small" title="{% translate 'File as suggested' %}" aria-label="{% translate 'File as suggested' %}">✓</button></form>{% endif %}
       </li>
-      {% empty %}<li class="muted">{% if q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents here yet." %}{% endif %}</li>{% endfor %}
+      {% empty %}<li class="muted">{% if review %}{% translate "Nothing to verify. New files dropped above, and attachments of emails, wait here." %}{% elif q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents here yet." %}{% endif %}</li>{% endfor %}
     </ul>
     {% if page.paginator.num_pages > 1 %}
     <p class="pager">
@@ -88,6 +110,7 @@
     scope.textContent = n ? `In the ${n} ticked document${n > 1 ? "s" : ""}` : `In the ${total} document${total === 1 ? "" : "s"} listed`;
   };
   document.addEventListener("change", (e) => { if (e.target.name === "doc_ids") show(); });
+  document.addEventListener("ticks", show);
   show();
 })();
 (function () {
@@ -129,6 +152,25 @@
   });
 })();
 (function () {
+  // To verify: the bulk buttons work on the ticked documents; the list refreshes while Claude reads new ones.
+  const buttons = ["file-ticked", "discard-ticked"].map((id) => document.getElementById(id)).filter(Boolean);
+  const boxes = () => [...document.querySelectorAll('input[name="doc_ids"][form="doc-form"]')];
+  const sync = () => { const n = boxes().filter((b) => b.checked).length; buttons.forEach((b) => b.disabled = !n); };
+  const all = document.getElementById("tick-all");
+  if (all) all.addEventListener("change", () => { boxes().forEach((b) => b.checked = all.checked); sync();
+                                                   document.dispatchEvent(new Event("ticks")); });
+  document.addEventListener("change", (e) => { if (e.target.name === "doc_ids") sync(); });
+  sync();
+  if (document.getElementById("reading")) {
+    setTimeout(function again() {
+      const busy = boxes().some((b) => b.checked) || new URL(location.href).searchParams.has("doc")
+        || document.activeElement && ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName);
+      if (busy) return setTimeout(again, 6000);
+      location.reload();
+    }, 6000);
+  }
+})();
+(function () {
   // Upload by dropping files or whole folders (one request per file, with progress); a folder becomes a folder here.
   const zone = document.getElementById("dropzone");
   if (!zone) return;
@@ -164,13 +206,12 @@
     const company = zone.dataset.company || (document.getElementById("drop-company") || {}).value;
     items = items.filter((it) => !SKIP.test(it.file.name));
     if (!items.length) return;
-    if (!company) { status.innerHTML = '<span class="error">Choose first the company the documents belong to.</span>'; return; }
     busy = true; zone.classList.add("busy");
-    let added = 0; const skipped = [], failed = [];
+    let added = 0, waiting = 0; const skipped = [], failed = [];
     for (const [i, it] of items.entries()) {
       status.textContent = `Uploading ${i + 1} of ${items.length}: ${it.relpath}`;
       const form = new FormData();
-      form.append("file", it.file); form.append("relpath", it.relpath); form.append("company", company);
+      form.append("file", it.file); form.append("relpath", it.relpath); form.append("company", company || "");
       const onTarget = "category" in target || "folder" in target;    // dropped on a tag or folder: only that one
       form.append("category", onTarget ? target.category || "" : zone.dataset.category);
       form.append("folder", onTarget ? target.folder || "" : zone.dataset.folder);
@@ -179,19 +220,19 @@
         const data = await r.json().catch(() => ({error: `error ${r.status}`}));
         if (data.error) failed.push(`${it.relpath}: ${data.error}`);
         else if (data.skipped) skipped.push(`${it.relpath}: ${data.skipped}`);
-        else added++;
+        else { added++; if (data.pending) waiting++; }
       } catch (e) { failed.push(`${it.relpath}: no connection`); }
     }
     busy = false; zone.classList.remove("busy");
     const esc = (t) => t.replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-    let html = `<strong>${added} added</strong>`;
+    let html = `<strong>${added} added</strong>` + (waiting ? ` (${waiting} to verify)` : "");
     if (skipped.length) html += `, ${skipped.length} already here`;
     if (failed.length) html += `, <span class="error">${failed.length} not uploaded</span>`;
     const details = skipped.concat(failed);
     if (details.length) html += `<ul>${details.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`;
-    const next = new URL(location.href);
-    if (!zone.dataset.company) next.searchParams.set("company", company);
-    for (const key of ["category", "folder"]) {             // show where they went: the tag or folder dropped on
+    const next = new URL(waiting ? zone.dataset.review : location.href, location.href);
+    if (!waiting && !zone.dataset.company && company) next.searchParams.set("company", company);
+    if (!waiting) for (const key of ["category", "folder"]) {   // show where they went: the tag or folder dropped on
       if (!(key in target)) continue;
       next.searchParams.delete("category"); next.searchParams.delete("folder");
       if (target[key]) next.searchParams.set(key, target[key]);

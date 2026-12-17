@@ -1,4 +1,25 @@
 {% load i18n vc %}{% with d=preview.doc %}
+{% if preview.filing and perms.core.change_document %}
+<form method="post" action="{% url 'document_file_one' d.pk %}" class="filing-form" id="filing-form">{% csrf_token %}
+  <input type="hidden" name="next" value="/documents/?review=1">
+  <p class="small"><strong>📥 {% translate "To verify" %}</strong> · {% include "app/_filing_suggestion.html" %}</p>
+  <div class="filing-grid">
+    <label>{% translate "Company" %}<select name="company" required>
+      <option value="">—</option>
+      {% for c in preview.filing.companies %}<option value="{{ c.pk }}"{% if c.pk == d.suggested_company_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select></label>
+    <label>{% translate "Tag" %}<select name="category">
+      {% for v, label in preview.filing.categories %}<option value="{{ v }}"{% if v == d.suggested_category|default:d.category %} selected{% endif %}>{% translate label %}</option>{% endfor %}
+    </select></label>
+    <label>{% translate "Title" %}<input name="title" value="{{ d.suggested_title|default:d.title }}"></label>
+    <label>{% translate "Date" %}<input type="date" name="document_date" value="{{ d.suggested_date|date:'Y-m-d' }}"></label>
+  </div>
+  <p class="filing-buttons"><button class="btn primary small">✓ {% translate "File" %}</button>
+    {% if perms.core.delete_document %}<button class="btn small subtle" form="discard-one" onclick="return confirm('{% translate "Delete this document?" %}')">{% translate "Delete" %}</button>{% endif %}
+    {% if d.source_path %}<span class="muted small">{{ d.source_path }}</span>{% endif %}</p>
+</form>
+<form method="post" action="{% url 'documents_discard' %}" id="discard-one" hidden>{% csrf_token %}<input type="hidden" name="doc_ids" value="{{ d.pk }}"></form>
+{% endif %}
 <header class="docs3-preview-head">
   <div><strong>{{ d.title }}</strong>
     <p class="muted small">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}

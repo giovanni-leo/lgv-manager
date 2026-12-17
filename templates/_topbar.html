@@ -32,7 +32,8 @@
       <summary>{{ user.get_full_name|default:user.username }} ▾</summary>
       <div class="menu-list">
         {% if perms.core.view_inboundemail %}<a href="{% url 'inbox' %}">{% translate "Inbox" %}</a>{% endif %}
-        {% if user.is_superuser %}<a href="{% url 'admin:index' %}">{% translate "Data" %}</a>{% endif %}
+        {% if user.is_superuser %}<a href="{% url 'admin:index' %}">{% translate "Data" %}</a>
+        <a href="{% url 'filing_settings' %}">{% translate "Settings" %}</a>{% endif %}
         {% if USER_MANUAL_URL %}<a href="{{ USER_MANUAL_URL }}" target="_blank" rel="noopener">{% translate "Manual" %}</a>
         {% else %}<a href="{% url 'manual' %}">{% translate "Manual" %}</a>{% endif %}
         <a href="{% url 'two_factor:profile' %}">{% translate "Security" %}</a>

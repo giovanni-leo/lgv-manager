@@ -1,4 +1,4 @@
-from .ai import AiJob, InboundEmail, Suggestion
+from .ai import AiJob, AppSetting, InboundEmail, Suggestion
 from .captable import ConvertibleTerms, Investment, OptionPool, Realization, ShareClass, ShareEvent, Valuation
 from .common import Currency
 from .documents import Document, DocumentFolder, DocumentLink
@@ -10,7 +10,7 @@ from .pipeline import FUNNEL_STAGES, Deal, DealStage, DealStageHistory, RoundPar
 
 __all__ = [
     "FundingRound", "FundingRoundInvestor",
-    "AiJob", "InboundEmail", "Suggestion",
+    "AiJob", "AppSetting", "InboundEmail", "Suggestion",
     "BoardRole", "CoInvestor", "Company", "CompanyMetric", "ReportingFrequency", "RoundParticipant", "Contact", "ConvertibleTerms", "Currency", "Deal", "DealStage",
     "DealStageHistory", "Document", "DocumentFolder", "DocumentLink", "FUNNEL_STAGES", "FxRate", "Interaction",
     "InvestingEntity", "Investment", "Milestone", "OptionPool", "Realization", "ShareClass",

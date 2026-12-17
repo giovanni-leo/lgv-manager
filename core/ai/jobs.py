@@ -54,8 +54,10 @@ def queue_report_update(section, user=None):
 
 def claim_next_job():
     with transaction.atomic():
+        from core.services.filing import claim_order
+
         job = (AiJob.objects.select_for_update(skip_locked=True).filter(status=AiJob.Status.QUEUED)
-               .order_by("created_at").first())
+               .order_by(claim_order(), "created_at").first())
         if job:
             job.status, job.started_at = AiJob.Status.RUNNING, timezone.now()
             job.save(update_fields=["status", "started_at"])
@@ -98,6 +100,10 @@ def _run_job(job):
             run_report_update(job)
         elif job.kind == AiJob.Kind.DOCUMENT_QUESTION:
             run_document_question(job)
+        elif job.kind == AiJob.Kind.DOCUMENT_FILING:
+            from core.services import filing
+
+            filing.run_job(job)
         job.status = AiJob.Status.DONE
     except Exception as exc:  # the job records the failure; the worker keeps running
         log.exception("Job %s failed", job.pk)
@@ -291,27 +297,31 @@ def _folder(company, name):
     return folder or DocumentFolder.objects.create(company=company, name=name)
 
 
-def _save_attachments(company, deal, attachments, infos):
+def _save_attachments(company, deal, attachments, infos, sender="", subject=""):
+    """Attachments wait in "To verify" like dropped files, with the email's company as a strong hint."""
+    from core.services import filing
+
     by_name = {i.filename: i for i in infos}
     saved = []
     for att in attachments:
         sha = hashlib.sha256(att["data"]).hexdigest()
         info = by_name.get(att["filename"])
-        existing = Document.objects.filter(sha256=sha, company=company).first()
+        existing = Document.objects.filter(sha256=sha).filter(
+            Q(company=company) | Q(review_status=Document.Review.PENDING)).first()
         if existing:
-            if existing.folder_id is None and info and info.folder:
-                existing.folder = _folder(company, info.folder)
-                existing.save(update_fields=["folder"])
             saved.append(existing)
             continue
-        doc = Document(company=company, deal=deal, folder=_folder(company, info.folder) if info else None,
-                       category=info.category if info else "other",
+        doc = Document(company=None, deal=deal, review_status=Document.Review.PENDING,
                        title=(info.title if info else att["filename"])[:300],
-                       document_date=parse_date_or_none(info.document_date) if info and info.document_date else None,
-                       notes="Received by email")
+                       suggested_title=(info.title[:300] if info and info.title else None),
+                       suggested_date=parse_date_or_none(info.document_date) if info and info.document_date else None,
+                       source_path=f"{info.folder}/{att['filename']}" if info and info.folder else att["filename"],
+                       notes=f"Received by email from {sender}: {subject}"[:500])
         doc.file = ContentFile(att["data"], name=att["filename"])  # saved, and hashed, by doc.save()
         doc.save()
-        saved.append(doc)
+        hint = (f"Attached to an email from {sender}, subject “{subject}”, which is about {company.name} "
+                f"(id {company.pk})" + (f"; the email reader saw it as: {info.category}" if info else "") + ".")
+        saved.append(filing.receive(doc, hints=[hint]))
     return saved
 
 
@@ -386,7 +396,8 @@ def run_email(job):
                                        source_note=f"Email from {info['sender']}: {info['subject']}"[:500])
         if deal is not None and portfolio is not None and about_a_round:
             company = deal.company
-        documents = _save_attachments(company, deal, info["attachments"], extraction.attachments)
+        documents = _save_attachments(company, deal, info["attachments"], extraction.attachments,
+                                      info["sender"], info["subject"])
         Interaction.objects.create(company=company, deal=deal, kind="email",
                                    occurred_on=(info["sent_at"] or timezone.now()).date(),
                                    summary=f"Email from {info['sender']}: {info['subject']}"[:500],
@@ -412,7 +423,7 @@ def run_email(job):
 
         inbound.company, inbound.deal = company, deal
         inbound.status = InboundEmail.Status.DONE
-        inbound.note = "; ".join([f"{len(documents)} document(s) saved"] + notes)
+        inbound.note = "; ".join([f"{len(documents)} document(s) saved, in To verify on the Documents page"] + notes)
         inbound.save()
     count = job.suggestions.count()
     job.summary = f"{company.name}: {count} suggestion{'s' if count != 1 else ''}, {len(documents)} document(s)."
@@ -492,7 +503,7 @@ def run_document_question(job):
 
     question = job.params.get("question", "")
     chosen = job.params.get("documents") or []
-    base = Document.objects.all()
+    base = Document.objects.exclude(review_status=Document.Review.PENDING)
     if job.company_id:
         base = base.filter(company_id=job.company_id)
     if job.params.get("category"):

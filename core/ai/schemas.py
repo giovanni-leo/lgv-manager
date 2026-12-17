@@ -206,3 +206,13 @@ class DocumentSearchPlan(BaseModel):
 class DocumentAnswer(BaseModel):
     answer: str              # in the language of the question; "" never: say plainly when the documents do not tell
     document_ids: list[int]  # the documents the answer relies on, most relevant first
+
+
+class FilingSuggestion(BaseModel):
+    company_id: int | None        # one of the ids listed; null when the document belongs to none of them
+    company_confidence: float     # 0 to 1
+    category: DocumentCategory
+    category_confidence: float    # 0 to 1
+    title: str                    # short and specific, e.g. "Q1 2026 investor report"
+    document_date: str            # YYYY-MM-DD, "" if unknown
+    reason: str                   # one sentence: what in the document points to the company and the tag

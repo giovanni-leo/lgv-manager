@@ -94,6 +94,14 @@ def todos(user, fund, today):
             items.append(Todo("claude", first.created_at.date(), name,
                               f"{len(rows)} suggestion{'s' if len(rows) != 1 else ''} to review: {labels}",
                               url + "#suggestions-card", "Review"))
+    if user.has_perm("core.change_document"):
+        from core.models import Document
+
+        pending = Document.objects.filter(review_status=Document.Review.PENDING).count()
+        if pending:
+            items.append(Todo("inbox", None, f"{pending} document{'s' if pending != 1 else ''} to verify",
+                              "New files and email attachments: confirm their company and tag",
+                              reverse("documents") + "?review=1", "Verify"))
     if user.has_perm("core.view_inboundemail"):
         waiting = InboundEmail.objects.filter(status__in=["needs_company", "failed"]).count()
         if waiting:

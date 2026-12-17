@@ -340,8 +340,12 @@ class EmailTests(TestCase):
                          (self.company, "CardioSense SA", "prospect"))
         self.assertEqual(inbound.company, deal.company)
         self.assertEqual(deal.stage, "sourced")
-        doc = Document.objects.get()
-        self.assertEqual((doc.category, doc.title, doc.deal), ("pitch_deck", "CardioSense Series C deck", deal))
+        doc = Document.objects.get()          # the attachment waits in To verify, with the email's company as a hint
+        self.assertEqual((doc.review_status, doc.company, doc.suggested_title, doc.deal),
+                         ("pending", None, "CardioSense Series C deck", deal))
+        filing_job = AiJob.objects.get(kind="document_filing")
+        self.assertEqual(filing_job.params["document"], doc.pk)
+        self.assertIn("CardioSense SA", filing_job.params["hints"][0])
         self.assertTrue(Interaction.objects.filter(deal=deal, kind="email").exists())
         targets = sorted(Suggestion.objects.values_list("target", flat=True))
         self.assertEqual(targets, ["company_field", "contact", "contact", "deal_field", "deal_field", "deal_field",
@@ -679,7 +683,19 @@ class EmailEventsAndFiguresTests(TestCase):
         self.process(self.result())
         self.assertFalse(Deal.objects.exists())
         doc = Document.objects.get()
-        self.assertEqual((doc.company, doc.deal, doc.folder.name), (self.company, None, "Series C"))
+        self.assertEqual((doc.review_status, doc.company, doc.deal), ("pending", None, None))
+        from core.ai.schemas import FilingSuggestion
+        from core.services import filing
+
+        answer = FilingSuggestion(company_id=self.company.pk, company_confidence=0.97, category="investor_report",
+                                  category_confidence=0.93, title="Q3 report", document_date="2026-09-30",
+                                  reason="Named in the header.")
+        filing.save_settings(auto_file=True, auto_threshold=0.9)
+        with mock.patch.object(claude, "suggest_filing", return_value=(answer, claude.Usage(10, 5))):
+            jobs.run_job(jobs.claim_next_job())
+        doc.refresh_from_db()                  # confident enough: filed automatically, in the email's folder
+        self.assertEqual((doc.review_status, doc.company, doc.category, doc.folder.name, doc.document_date),
+                         ("auto", self.company, "investor_report", "Series C", date(2026, 9, 30)))
         self.assertEqual(Interaction.objects.get().kind, "email")
 
     def test_round_email_from_a_portfolio_company_creates_a_deal(self):

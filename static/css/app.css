@@ -448,3 +448,28 @@ body.dragging-files [data-drop-category], body.dragging-files [data-drop-folder]
 .question-history li > a:hover strong { color: var(--accent); }
 .question-history .answer-excerpt { font-size: .88rem; }
 @media (max-width: 700px) { .kpis.kpis-3 { grid-template-columns: 1fr; } }
+
+/* Documents: To verify */
+.to-verify-nav { margin-bottom: .5rem; }
+.to-verify-nav a.has-pending { font-weight: 600; }
+.to-verify-nav a.has-pending .count { background: var(--warn-soft); color: var(--warn); border-radius: 999px; padding: 0 .45rem; }
+.docs3-list .dropzone { margin: 0 0 .7rem; padding: .5rem .7rem; }
+.dropzone-row { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: center; width: 100%; }
+.dropzone-row select { width: auto; max-width: 100%; margin-left: auto; font-size: .82rem; }
+.review-bar { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; margin: .2rem 0 .5rem; }
+.review-actions { display: flex; gap: .4rem; align-items: center; }
+.filing-suggestion { display: flex; flex-wrap: wrap; gap: .25rem .4rem; align-items: baseline; margin-top: .15rem; }
+.filing-suggestion .reason { flex-basis: 100%; }
+.conf { font-size: .78rem; border-radius: 999px; padding: .05rem .5rem; border: 1px solid var(--line); white-space: nowrap; }
+.conf b { font-weight: 600; }
+.conf-high { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.conf-medium { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.conf-low { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.docs3-list .doc-results li .file-one { margin-left: auto; }
+.filing-form { border-bottom: 1px solid var(--line); padding-bottom: .5rem; margin-bottom: .5rem; }
+.filing-form p { margin: 0 0 .4rem; }
+.filing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .4rem .6rem; }
+.filing-grid label { display: flex; flex-direction: column; font-size: .78rem; color: var(--muted); gap: .15rem; }
+.filing-grid input, .filing-grid select { width: 100%; }
+.filing-buttons { display: flex; gap: .4rem; align-items: center; margin-top: .5rem !important; }
+.card.narrow { max-width: 46rem; }

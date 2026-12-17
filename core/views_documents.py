@@ -20,7 +20,8 @@ from .services import office, search
 
 PAGE_SIZE = 60
 OPEN, CLOSE = "\x02", "\x03"
-FILTERS = ("company", "category", "folder", "year", "q")
+FILTERS = ("company", "category", "folder", "year", "q", "review")
+PENDING = Document.Review.PENDING
 
 
 def _snippet(text):
@@ -32,19 +33,30 @@ def _ticked(g):
     return [int(i) for i in g.getlist("doc_ids") if str(i).isdigit()]
 
 
-def _filtered(g):
-    """The documents listed (company, tag, folder, year), narrowed to the ticked ones if any, then searched."""
-    q = (g.get("q") or "").strip()[:500]
-    base = Document.objects.all()
+def _filed(g):
+    """The documents already filed (not waiting in To verify), of the company chosen if any."""
+    base = Document.objects.exclude(review_status=PENDING)
     if g.get("company", "").isdigit():
         base = base.filter(company_id=int(g["company"]))
-    qs = base.select_related("company", "folder", "deal")
-    if g.get("category") in {c.value for c in Document.Category}:
-        qs = qs.filter(category=g["category"])
-    if g.get("folder", "").isdigit():
-        qs = qs.filter(folder_id=int(g["folder"]))
-    if g.get("year", "").isdigit():
-        qs = qs.filter(document_date__year=int(g["year"]))
+    return base
+
+
+def _filtered(g):
+    """The documents listed (company, tag, folder, year; or those to verify), narrowed to the ticked ones if any,
+    then searched."""
+    q = (g.get("q") or "").strip()[:500]
+    if g.get("review") == "1":
+        base = Document.objects.filter(review_status=PENDING)
+        qs = base.select_related("suggested_company", "folder", "deal")
+    else:
+        base = _filed(g)
+        qs = base.select_related("company", "folder", "deal")
+        if g.get("category") in {c.value for c in Document.Category}:
+            qs = qs.filter(category=g["category"])
+        if g.get("folder", "").isdigit():
+            qs = qs.filter(folder_id=int(g["folder"]))
+        if g.get("year", "").isdigit():
+            qs = qs.filter(document_date__year=int(g["year"]))
     ticked = _ticked(g)
     if q and ticked:
         qs = qs.filter(pk__in=ticked)               # search only the ticked documents
@@ -58,6 +70,8 @@ def _filtered(g):
             headline=SearchHeadline("extracted_text", query, config=search.CONFIG, start_sel=OPEN, stop_sel=CLOSE,
                                     max_words=28, min_words=12, max_fragments=2, fragment_delimiter=" … "),
         ).order_by("-rank", "-document_date", "-uploaded_at")
+    elif g.get("review") == "1":
+        qs = qs.order_by("-uploaded_at", "-id")
     else:
         qs = qs.order_by("-document_date", "-uploaded_at")
     return base, qs, q
@@ -76,15 +90,22 @@ def documents(request):
     for doc in page:
         doc.snippet = _snippet(getattr(doc, "headline", "")) if q and doc.extracted_text else ""
     params = {k: g.get(k, "") for k in FILTERS}
-    counts = dict(base.values_list("category").annotate(n=Count("id")))
+    review = params["review"] == "1"
+    counts = dict(_filed(g).values_list("category").annotate(n=Count("id")))
     tags = [{"value": "", "label": "All documents", "count": sum(counts.values()),
-             "url": _link(params, category="", folder="", doc="")}]
-    tags += [{"value": v, "label": label, "count": counts[v], "url": _link(params, category=v, folder="", doc="")}
+             "url": _link(params, category="", folder="", doc="", review="", q="")}]
+    tags += [{"value": v, "label": label, "count": counts[v],
+              "url": _link(params, category=v, folder="", doc="", review="", q="")}
              for v, label in Document.Category.choices if counts.get(v)]
+    from .services import filing
+
+    pending = filing.to_verify()
+    review_link = {"count": pending.count(), "url": _link({}, review="1"),
+                   "reading": pending.filter(suggestion_status="queued").count()}
     company = Company.objects.filter(pk=params["company"]).first() if params["company"].isdigit() else None
     folders = list(DocumentFolder.objects.filter(company=company).annotate(n=Count("documents"))) if company else []
     for f in folders:
-        f.url = _link(params, folder=f.pk, category="", doc="")
+        f.url = _link(params, folder=f.pk, category="", doc="", review="", q="")
     selected = None
     if g.get("doc", "").isdigit():
         selected = Document.objects.select_related("company", "folder", "deal").filter(pk=int(g["doc"])).first()
@@ -92,7 +113,8 @@ def documents(request):
         doc.url = _link(params, doc=doc.pk, page=g.get("page", ""))
     question = AiJob.objects.filter(kind=AiJob.Kind.DOCUMENT_QUESTION, pk=g.get("ask") or 0,
                                     requested_by=request.user).first() if g.get("ask", "").isdigit() else None
-    years = sorted({d.year for d in base.exclude(document_date=None).dates("document_date", "year")}, reverse=True)
+    years = sorted({d.year for d in _filed(g).exclude(document_date=None).dates("document_date", "year")},
+                   reverse=True)
     return render(request, "app/documents.html", {
         "page": page, "q": q, "total": page.paginator.count, "ticked": set(_ticked(g)), "params": params, "tags": tags, "folders": folders,
         "company": company, "years": years, "selected_doc": selected,
@@ -100,15 +122,19 @@ def documents(request):
         "companies": Company.objects.filter(documents__isnull=False).distinct().order_by("name"),
         "upload_companies": Company.objects.order_by("name") if company is None else (),
         "selected": params, "querystring": urlencode({k: v for k, v in params.items() if v}),
-        "nav_section": "documents",
+        "review": review, "to_verify": review_link, "nav_section": "documents",
     })
 
 
 def _preview_context(doc):
     how = office.kind(doc)
-    return {"doc": doc, "kind": how, "pdf_url": reverse("document_pdf", args=[doc.pk])
-            if how in ("pdf", "office") else None,
-            "failed": how == "office" and doc.preview_failed and not doc.preview}
+    context = {"doc": doc, "kind": how, "pdf_url": reverse("document_pdf", args=[doc.pk])
+               if how in ("pdf", "office") else None,
+               "failed": how == "office" and doc.preview_failed and not doc.preview}
+    if doc.to_verify:
+        context["filing"] = {"companies": Company.objects.exclude(status="archived").order_by("name"),
+                             "categories": Document.Category.choices}
+    return context
 
 
 @permission_required("core.view_document", raise_exception=True)
@@ -190,52 +216,137 @@ def document_answer(request, pk):
 
 # --- Uploading by dragging files or folders onto the page ------------------------------------
 
-def _folder_for(company, relpath):
-    """The folder named after the folder the file was dragged in with ("Series B", "Series B / Legal")."""
-    parts = [p.strip() for p in str(relpath or "").replace("\\", "/").split("/")[:-1] if p.strip()]
-    if not parts or company is None:
-        return None
-    name = " / ".join(parts)[:200]
-    folder, _ = DocumentFolder.objects.get_or_create(company=company, name=name)
-    return folder
-
-
 @require_POST
 @permission_required("core.add_document", raise_exception=True)
 def document_upload(request):
-    """One file per request (the page sends them one after the other and shows the progress)."""
+    """One file per request (the page sends them one after the other and shows the progress). With the company
+    and the tag both chosen the file is filed at once; otherwise it waits in "To verify" with a suggestion."""
     import hashlib
 
     from django.conf import settings
     from django.http import JsonResponse
+
+    from .services import filing
 
     upload = request.FILES.get("file")
     if upload is None:
         return JsonResponse({"error": "No file received."}, status=400)
     if upload.size > settings.DOCUMENT_MAX_UPLOAD_MB * 1024 * 1024:
         return JsonResponse({"error": f"larger than {settings.DOCUMENT_MAX_UPLOAD_MB} MB"}, status=400)
-    company = Company.objects.filter(pk=request.POST.get("company") or 0).first() \
-        if str(request.POST.get("company", "")).isdigit() else None
-    if company is None:
-        return JsonResponse({"error": "Choose the company the documents belong to."}, status=400)
+    post = request.POST
+    company = Company.objects.filter(pk=int(post["company"])).first() if str(post.get("company", "")).isdigit() \
+        else None
+    category = post.get("category") if post.get("category") in {c.value for c in Document.Category} else None
+    folder = DocumentFolder.objects.filter(pk=int(post["folder"]), company=company).first() \
+        if company and str(post.get("folder", "")).isdigit() else None
+    relpath = str(post.get("relpath") or upload.name)[:500]
     digest = hashlib.sha256()
     for chunk in upload.chunks():
         digest.update(chunk)
     upload.seek(0)
-    existing = Document.objects.filter(company=company, sha256=digest.hexdigest()).first()
-    if existing:
-        return JsonResponse({"skipped": f"already here as “{existing.title}”", "id": existing.pk})
-    category = request.POST.get("category")
-    if category not in {c.value for c in Document.Category}:
-        category = Document.Category.OTHER
-    folder = None
-    if str(request.POST.get("folder", "")).isdigit():
-        folder = DocumentFolder.objects.filter(pk=int(request.POST["folder"]), company=company).first()
-    folder = _folder_for(company, request.POST.get("relpath")) or folder
-    doc = Document(company=company, category=category, folder=folder)
+    twins = Document.objects.filter(sha256=digest.hexdigest())
+    twin = (twins.filter(Q(company=company) | Q(review_status=Document.Review.PENDING)) if company else twins).first()
+    if twin:
+        where = "in To verify" if twin.to_verify else f"for {twin.company.name}" if twin.company else "here"
+        return JsonResponse({"skipped": f"already {where} as “{twin.title}”", "id": twin.pk})
+    if company and category:
+        doc = Document(company=company, category=category, source_path=relpath,
+                       folder=filing.folder_for(company, relpath) or folder)
+        doc.file = upload
+        doc.save()
+        return JsonResponse({"id": doc.pk, "title": doc.title, "pending": False})
+    doc = Document(review_status=Document.Review.PENDING, source_path=relpath, folder=folder,
+                   category=category or Document.Category.OTHER, notes="Uploaded on the Documents page")
     doc.file = upload
     doc.save()
-    return JsonResponse({"id": doc.pk, "title": doc.title, "folder": folder.name if folder else ""})
+    doc = filing.receive(doc, company=company, category=category)
+    return JsonResponse({"id": doc.pk, "title": doc.title, "pending": doc.to_verify})
+
+
+# --- To verify: filing new documents ---------------------------------------------------------------
+
+def _back(request):
+    nxt = request.POST.get("next") or ""
+    return nxt if nxt.startswith("/documents/") else reverse("documents") + "?review=1"
+
+
+@require_POST
+@permission_required("core.change_document", raise_exception=True)
+def document_file(request, pk):
+    """File one document from the form above its preview (the suggestion, or what the person chose)."""
+    from .services import filing
+
+    doc = get_object_or_404(Document, pk=pk, review_status=Document.Review.PENDING)
+    post = request.POST
+    company = Company.objects.filter(pk=int(post["company"])).first() if str(post.get("company", "")).isdigit() \
+        else None
+    category = post.get("category")
+    if company is None or category not in {c.value for c in Document.Category}:
+        messages.error(request, "Choose the company and the tag.")
+        return redirect(_back(request) + f"&doc={doc.pk}")
+    doc, note = filing.file(doc, company, category, title=(post.get("title") or "").strip() or None,
+                            document_date=filing.parse_day(post.get("document_date")))
+    messages.success(request, note or f"“{doc.title}” filed for {company.name}.")
+    return redirect(_back(request))
+
+
+@require_POST
+@permission_required("core.change_document", raise_exception=True)
+def documents_file_suggested(request):
+    """File the ticked documents (or the one whose ✓ was clicked) as suggested."""
+    from .services import filing
+
+    ids = [int(i) for i in request.POST.getlist("doc_ids") if i.isdigit()]
+    done, missing = 0, 0
+    for doc in filing.to_verify().filter(pk__in=ids).select_related("suggested_company"):
+        if doc.suggested_company is None:
+            missing += 1
+            continue
+        filing.file(doc, doc.suggested_company, doc.suggested_category or Document.Category.OTHER)
+        done += 1
+    if done:
+        messages.success(request, f"{done} document{'s' if done != 1 else ''} filed as suggested.")
+    if missing:
+        messages.warning(request, f"{missing} without a suggested company: open {'it' if missing == 1 else 'them'} "
+                                  "and choose it.")
+    return redirect(_back(request))
+
+
+@require_POST
+@permission_required("core.delete_document", raise_exception=True)
+def documents_discard(request):
+    """Delete ticked documents that are still waiting in To verify (filed documents are deleted in Data)."""
+    from .services import filing
+
+    ids = [int(i) for i in request.POST.getlist("doc_ids") if i.isdigit()]
+    gone = 0
+    for doc in filing.to_verify().filter(pk__in=ids):
+        filing.remove(doc)
+        gone += 1
+    messages.success(request, f"{gone} document{'s' if gone != 1 else ''} deleted.")
+    return redirect(_back(request))
+
+
+@permission_required("core.view_document", raise_exception=True)
+def filing_settings(request):
+    """Automatic filing: on or off, and from which confidence."""
+    from .services import filing
+
+    if not request.user.is_superuser:
+        raise Http404
+    if request.method == "POST":
+        try:
+            threshold = min(100, max(50, int(request.POST.get("auto_threshold") or 90))) / 100
+        except ValueError:
+            threshold = 0.9
+        filing.save_settings(auto_file=request.POST.get("auto_file") == "on", auto_threshold=threshold)
+        messages.success(request, "Settings saved.")
+        return redirect("filing_settings")
+    values = filing.get_settings()
+    return render(request, "app/filing_settings.html", {
+        "values": values, "threshold_pct": round(values["auto_threshold"] * 100),
+        "stats": filing.stats(values["auto_threshold"]), "pending": filing.to_verify().count(),
+        "nav_section": "documents"})
 
 
 # --- Questions asked to Claude, and what they cost ----------------------------------------------

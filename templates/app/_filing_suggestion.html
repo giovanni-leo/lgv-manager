@@ -1,0 +1,10 @@
+{% load i18n vc %}<span class="filing-suggestion">
+{% if d.suggestion_status == "queued" %}<span class="muted small">✨ {% translate "Claude is reading it…" %}</span>
+{% elif d.suggestion_status == "failed" %}<span class="muted small">{% translate "No suggestion (Claude could not read it): open it and choose." %}</span>
+{% else %}
+  <span class="conf conf-{{ d.company_confidence|confidence_level }}" title="{% translate 'Confidence in the company' %}">{% if d.suggested_company %}{{ d.suggested_company.name }}{% else %}{% translate "company?" %}{% endif %} <b>{{ d.company_confidence|confidence }}</b></span>
+  <span class="conf conf-{{ d.category_confidence|confidence_level }}" title="{% translate 'Confidence in the tag' %}">{{ d.get_suggested_category_display|default:_("tag?") }} <b>{{ d.category_confidence|confidence }}</b></span>
+  {% if d.suggested_date %}<span class="muted small">{{ d.suggested_date|date:"Y-m-d" }}</span>{% endif %}
+  {% if d.suggestion_reason %}<span class="muted small reason">{{ d.suggestion_reason }}</span>{% endif %}
+{% endif %}
+</span>

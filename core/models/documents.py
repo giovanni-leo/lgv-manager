@@ -123,6 +123,30 @@ class Document(models.Model):
     )
     notes = models.TextField(_("notes"), blank=True, null=True)
 
+    # Filing: a new document waits in "To verify" (review_status "pending") until its company and tag are
+    # confirmed; "auto" means the suggestion was confident enough to be applied without asking.
+    class Review(models.TextChoices):
+        PENDING = "pending", _("To verify")
+        AUTO = "auto", _("Filed automatically")
+
+    review_status = models.TextField(_("filing"), choices=Review.choices, null=True, blank=True, editable=False)
+    source_path = models.TextField(_("path when uploaded"), null=True, blank=True, editable=False,
+                                   help_text=_("e.g. NeuroPath/Series B/SPA.pdf, when a folder was dropped"))
+    suggested_company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True, editable=False,
+                                          related_name="+", verbose_name=_("suggested company"))
+    company_confidence = models.FloatField(_("confidence in the company"), null=True, blank=True, editable=False)
+    suggested_category = models.TextField(_("suggested tag"), choices=Category.choices, null=True, blank=True,
+                                          editable=False)
+    category_confidence = models.FloatField(_("confidence in the tag"), null=True, blank=True, editable=False)
+    suggested_title = models.TextField(_("suggested title"), null=True, blank=True, editable=False)
+    suggested_date = models.DateField(_("suggested date"), null=True, blank=True, editable=False)
+    suggestion_reason = models.TextField(_("why"), null=True, blank=True, editable=False)
+    suggestion_status = models.TextField(_("suggestion"), null=True, blank=True, editable=False,
+                                         help_text=_("queued, done or failed"))
+    suggestion_accepted = models.BooleanField(_("suggestion accepted"), null=True, blank=True, editable=False,
+                                              help_text=_("Set when the document is filed: were company and tag the "
+                                                          "ones suggested?"))
+
     class Meta:
         db_table = "documents"
         ordering = ["-document_date", "-uploaded_at"]
@@ -132,8 +156,11 @@ class Document(models.Model):
             models.CheckConstraint(
                 condition=Q(category__in=DOCUMENT_CATEGORIES), name="documents_category_check"
             ),
+            # Only a document waiting in "To verify" may have no company yet.
             models.CheckConstraint(
-                condition=Q(company__isnull=False) | Q(deal__isnull=False), name="documents_owner_check"
+                condition=Q(company__isnull=False) | Q(deal__isnull=False)
+                | Q(review_status__isnull=False, review_status="pending"),
+                name="documents_owner_check"
             ),
             models.CheckConstraint(condition=Q(sha256__regex=r"^[0-9a-f]{64}$"),
                                    name="documents_sha256_check"),
@@ -147,6 +174,10 @@ class Document(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def to_verify(self):
+        return self.review_status == self.Review.PENDING
 
     def save(self, *args, **kwargs):
         """Fill in file metadata (hash, size, MIME type) when a new file is attached."""

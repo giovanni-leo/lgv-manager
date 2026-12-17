@@ -316,24 +316,28 @@ class DropUploadTests(DocumentsPageTests):
         return self.client.post("/documents/upload/", {"file": SimpleUploadedFile(name, data), **fields})
 
     def test_files_and_folders_dropped_on_the_page(self):
+        # Company and tag both chosen: filed at once.
         r = self.post("deck.pdf", tiny_pdf("Pitch deck 2026"), company=self.neuro.pk, category="pitch_deck",
                       relpath="deck.pdf")
         doc = Document.objects.get(pk=r.json()["id"])
-        self.assertEqual((doc.company, doc.category, doc.folder, doc.title), (self.neuro, "pitch_deck", None, "deck"))
+        self.assertEqual((doc.company, doc.category, doc.folder, doc.title, doc.review_status),
+                         (self.neuro, "pitch_deck", None, "deck", None))
         # A dropped folder becomes a folder of the company, sub-folders included.
-        r = self.post("sha.pdf", tiny_pdf("Shareholders agreement"), company=self.neuro.pk,
-                      relpath="Series A/Legal/sha.pdf", folder=self.folder.pk)
+        r = self.post("sha.pdf", tiny_pdf("Shareholders agreement"), company=self.neuro.pk, category="legal",
+                      relpath="Series A/Legal/sha.pdf")
+        self.assertEqual(Document.objects.get(pk=r.json()["id"]).folder.name, "Series A / Legal")
+        # Only the company: it waits in To verify, the company counting as certain.
+        r = self.post("term.pdf", tiny_pdf("Term sheet Series C"), company=self.field.pk, relpath="term.pdf",
+                      folder=self.folder.pk)
+        self.assertTrue(r.json()["pending"])
         doc = Document.objects.get(pk=r.json()["id"])
-        self.assertEqual((doc.folder.name, doc.folder.company, doc.category), ("Series A / Legal", self.neuro, "other"))
-        # Dropped on a folder: it goes in there; a folder of another company is ignored.
-        r = self.post("term.pdf", tiny_pdf("Term sheet"), company=self.field.pk, relpath="term.pdf", folder=self.folder.pk)
-        self.assertEqual(Document.objects.get(pk=r.json()["id"]).folder, self.folder)
-        # The same file twice in a company: kept once.
-        r = self.post("again.pdf", tiny_pdf("Term sheet"), company=self.field.pk, relpath="again.pdf")
-        self.assertIn("already here", r.json()["skipped"])
-        # No company chosen: refused.
-        r = self.post("x.pdf", tiny_pdf("x"), relpath="x.pdf")
-        self.assertEqual(r.status_code, 400)
+        self.assertEqual((doc.company, doc.suggested_company, doc.company_confidence, doc.suggested_category),
+                         (None, self.field, 1.0, "term_sheet"))
+        # The same file again: kept once.
+        r = self.post("again.pdf", tiny_pdf("Term sheet Series C"), company=self.field.pk, relpath="again.pdf")
+        self.assertIn("already in To verify", r.json()["skipped"])
+        r = self.post("again.pdf", tiny_pdf("Pitch deck 2026"), relpath="again.pdf")
+        self.assertIn("already for NeuroPath SA", r.json()["skipped"])
 
     def test_upload_needs_the_right(self):
         reader = User.objects.create_user("r", "r@example.com", "a-long-test-password")
@@ -345,7 +349,7 @@ class DropUploadTests(DocumentsPageTests):
     def test_page_offers_the_drop_zone(self):
         page = self.client.get("/documents/")
         self.assertContains(page, 'id="dropzone"')
-        self.assertContains(page, 'id="drop-company"')                 # all companies: choose one first
+        self.assertContains(page, 'id="drop-company"')                 # all companies: may choose one
         self.assertContains(page, f'data-drop-category="investor_report"')
         page = self.client.get("/documents/", {"company": self.field.pk})
         self.assertNotContains(page, 'id="drop-company"')
@@ -408,3 +412,86 @@ class QuestionFundTests(TestCase):
                 self.assertTrue(AiJob.objects.filter(pk=job.pk).exists())
             with in_fund(b):
                 self.assertFalse(AiJob.objects.filter(pk=job.pk).exists())
+
+
+class ToVerifyTests(DocumentsPageTests):
+    """New files wait in To verify with a suggested company and tag (without Claude: from the names)."""
+
+    def drop(self, name, data, **fields):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        r = self.client.post("/documents/upload/", {"file": SimpleUploadedFile(name, data), "relpath": name,
+                                                    **fields})
+        return Document.objects.get(pk=r.json()["id"])
+
+    def test_suggestion_from_the_names_and_filing(self):
+        doc = self.drop("NeuroPath/Board/minutes.pdf", tiny_pdf("Minutes of the board meeting of NeuroPath SA"))
+        self.assertEqual((doc.review_status, doc.company, doc.suggested_company, doc.suggested_category),
+                         ("pending", None, self.neuro, "board_minutes"))
+        self.assertEqual(doc.company_confidence, 0.8)                   # in the folder name
+        page = self.client.get("/documents/", {"review": 1})
+        self.assertEqual([d.pk for d in page.context["page"]], [doc.pk])
+        self.assertContains(page, "conf-medium")
+        self.assertNotIn(doc.pk, [d.pk for d in self.client.get("/documents/").context["page"]])   # not filed yet
+        self.assertEqual(page.context["to_verify"]["count"], 1)
+        preview = self.client.get(f"/documents/{doc.pk}/view/")
+        self.assertContains(preview, f'<option value="{self.neuro.pk}" selected>')
+        # File it as suggested: the folder below the company's own name, and the suggestion counted as right.
+        self.client.post("/documents/file-suggested/", {"doc_ids": [doc.pk]})
+        doc.refresh_from_db()
+        self.assertEqual((doc.review_status, doc.company, doc.category, doc.folder.name, doc.suggestion_accepted),
+                         (None, self.neuro, "board_minutes", "Board", True))
+
+    def test_choosing_another_company_and_deleting(self):
+        doc = self.drop("scan.pdf", tiny_pdf("Unrelated letter"))
+        self.assertEqual((doc.suggested_company, doc.suggested_category), (None, "other"))
+        r = self.client.post(f"/documents/{doc.pk}/file/", {"company": self.field.pk, "category": "legal",
+                                                             "title": "Letter from the lawyers",
+                                                             "document_date": "2026-03-01"})
+        self.assertEqual(r.status_code, 302)
+        doc.refresh_from_db()
+        self.assertEqual((doc.company, doc.category, doc.title, str(doc.document_date), doc.suggestion_accepted),
+                         (self.field, "legal", "Letter from the lawyers", "2026-03-01", False))
+        other = self.drop("other.pdf", tiny_pdf("Another letter"))
+        self.client.post("/documents/discard/", {"doc_ids": [other.pk, self.spa.pk]})   # filed ones are kept
+        self.assertFalse(Document.objects.filter(pk=other.pk).exists())
+        self.assertTrue(Document.objects.filter(pk=self.spa.pk).exists())
+
+    def test_automatic_filing_and_settings(self):
+        from core.services import filing
+
+        self.client.post("/settings/", {"auto_file": "on", "auto_threshold": "70"})
+        self.assertEqual(filing.get_settings(), {"auto_file": True, "auto_threshold": 0.7})
+        doc = self.drop("NeuroPath/Q2 investor report.pdf", tiny_pdf("Investor update NeuroPath"))
+        self.assertEqual((doc.review_status, doc.company, doc.category), ("auto", self.neuro, "investor_report"))
+        weak = self.drop("letter.pdf", tiny_pdf("A letter mentioning NeuroPath SA"))      # 0.6 in the text only
+        self.assertEqual(weak.review_status, "pending")
+        self.assertContains(self.client.get("/settings/"), "Filing new documents")
+        self.assertContains(self.client.get("/"), "1 document to verify")
+
+    def test_claude_suggestion(self):
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from core.ai import claude, jobs
+        from core.ai.schemas import FilingSuggestion
+
+        with override_settings(AI_ENABLED=True):
+            doc = self.drop("x.pdf", tiny_pdf("Quarterly report"))
+        self.assertEqual(doc.suggestion_status, "queued")
+        with override_settings(AI_ENABLED=True):
+            self.client.post("/documents/ask/", {"q": "a question"})  # a question goes before the filing job
+        answer = FilingSuggestion(company_id=self.field.pk, company_confidence=0.7, category="investor_report",
+                                  category_confidence=0.95, title="Q1 2026 report", document_date="2026-03-31",
+                                  reason="Field Medical letterhead.")
+        with mock.patch.object(claude, "suggest_filing", return_value=(answer, claude.Usage(1000, 100))) as m:
+            self.assertEqual(jobs.claim_next_job().kind, "document_question")
+            jobs.run_job(jobs.claim_next_job())
+        self.assertIn((self.field.pk, "Field Medical", []), m.call_args.args[1])
+        doc.refresh_from_db()
+        self.assertEqual((doc.suggestion_status, doc.suggested_company, doc.company_confidence, doc.suggested_title,
+                          doc.review_status), ("done", self.field, 0.7, "Q1 2026 report", "pending"))
+        page = self.client.get("/documents/", {"review": 1})
+        self.assertContains(page, "Q1 2026 report")
+        self.assertContains(page, "70%")

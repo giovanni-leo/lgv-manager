@@ -173,6 +173,7 @@ class DocumentTests(TestCase):
     def test_document_needs_company_or_deal(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Document.objects.create(title="Orphan", file=self.upload())
+        Document.objects.create(title="New, to verify", file=self.upload(), review_status="pending")  # allowed
 
     def test_full_text_search_vector(self):
         co = f.company()

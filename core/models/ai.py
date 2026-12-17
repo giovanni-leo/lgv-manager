@@ -72,6 +72,7 @@ class AiJob(models.Model):
         CAP_TABLE = "cap_table", _("Cap table from documents")
         REPORT_UPDATE = "report_update", _("Company update for the investor report")
         DOCUMENT_QUESTION = "document_question", _("Question about documents")
+        DOCUMENT_FILING = "document_filing", _("Filing suggestion for a new document")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")
@@ -110,7 +111,7 @@ class AiJob(models.Model):
         verbose_name = _("Claude job")
         verbose_name_plural = _("Claude jobs")
         constraints = [
-            models.CheckConstraint(condition=Q(kind__in=["web_research", "email", "cap_table", "report_update", "document_question"]), name="ai_jobs_kind_check"),
+            models.CheckConstraint(condition=Q(kind__in=["web_research", "email", "cap_table", "report_update", "document_question", "document_filing"]), name="ai_jobs_kind_check"),
             models.CheckConstraint(condition=Q(status__in=["queued", "running", "done", "failed"]),
                                    name="ai_jobs_status_check"),
         ]
@@ -210,3 +211,18 @@ class Suggestion(models.Model):
 
     def __str__(self):
         return self.label
+
+
+class AppSetting(models.Model):
+    """Settings changed from the app (Settings page), as key and JSON value."""
+
+    key = models.TextField(_("key"), primary_key=True)
+    value = models.JSONField(_("value"), null=True, blank=True)
+
+    class Meta:
+        db_table = "app_settings"
+        verbose_name = _("setting")
+        verbose_name_plural = _("settings")
+
+    def __str__(self):
+        return self.key
