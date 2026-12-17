@@ -167,6 +167,7 @@ AI_READ_ATTACHMENTS = env_bool("AI_READ_ATTACHMENTS", True)
 # Model prices in USD per million tokens, only used to show an approximate cost per job.
 AI_PRICE_INPUT_PER_MTOK = float(env("AI_PRICE_INPUT_PER_MTOK", "4"))
 AI_PRICE_OUTPUT_PER_MTOK = float(env("AI_PRICE_OUTPUT_PER_MTOK", "20"))
+AI_PRICE_PER_WEB_SEARCH = float(env("AI_PRICE_PER_WEB_SEARCH", "0.01"))   # US$10 per 1,000 searches
 
 # --- Email intake ------------------------------------------------------------------
 # A dedicated mailbox read over IMAP by the worker. Only senders listed in

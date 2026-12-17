@@ -70,6 +70,8 @@ def fail_stale_jobs(minutes=45):
 
 
 def job_fund(job):
+    if job.fund_id:
+        return job.fund
     for owner in (job.company, job.deal, job.inbound_email):
         if owner is not None and owner.fund_id:
             return owner.fund

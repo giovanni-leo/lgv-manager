@@ -205,7 +205,7 @@ Tips: one company per email, its name in the subject, documents as PDF, Word (.d
 
 The **Documents** page is made for browsing, in three columns separated by thin lines. Drag a line to change the width of a column (or select it and use the arrow keys); double-click it to go back to the usual widths. The widths are remembered on each computer.
 
-- **Left:** choose a company (or all), then a **tag**: investor reports, cap tables, agreements, board material, financial statements, charter… When a company is chosen, its **folders** appear below (e.g. *Series B*, with all the papers of that round). **Upload** and **New folder** are at the bottom.
+- **Left:** choose a company (or all), then a **tag**: investor reports, cap tables, agreements, board material, financial statements, charter… When a company is chosen, its **folders** appear below (e.g. *Series B*, with all the papers of that round). Below them, the **drop zone** for uploading, and **New folder**.
 - **Middle:** the documents, newest first. Click one to read it. Tick documents to work on those only.
 - **Right:** the document itself: PDFs page by page; Word, Excel and PowerPoint through a PDF copy made by the server (a few seconds the first time); images as they are. **Original** downloads the file.
 
@@ -213,6 +213,10 @@ Above the list, a box for your words or your question, and two buttons (Enter on
 
 - **Search** finds the documents containing all your words, in their text, title or file name. It works as in Paperbrain: accents are ignored (*societa* finds *società*), words are matched by their root (*preference* finds *preferences* and *preferred*) and as the beginning of a word (*liquid* finds *liquidation*). The best matches come first, with the words highlighted. Scanned images have no text: they are found by title and file name only.
 - **Ask Claude** answers a question in plain words, e.g. *"What liquidation preference do the Series B shares have?"*. Claude reads the ticked documents (as files, so that tables stay readable), or looks among those listed for the ones that matter, and answers citing them; click one to open it. The answer appears in a minute or so.
+
+**Uploading.** Drag files from your computer onto the drop zone, or anywhere on the page, or click the zone to choose them. To upload a **whole folder**, drag it in (or click *or choose a folder*). It becomes a folder of the company with the same name, and its sub-folders become folders such as *Series C / Legal*. Hidden system files are skipped. The documents go to the chosen company (with *All companies*, choose it first in the zone). Their tag is the one selected on the left. Drop them **on a tag** to give them that tag, or **on a folder** to put them in it. A file already uploaded for that company is not added twice. Each document gets its text read at upload, so it can be searched straight away. You can change title, date and tag later in Data.
+
+**Questions and costs.** Every question to Claude is kept. *Questions and costs* (next to the buttons, and under each answer) lists yours, newest first. You can search them, click one to read the answer again with the documents it cites, or remove it from the list. At the top: what Claude cost this month, last month and in total, for everything it did in this fund (questions, web research, emails, cap tables, report drafts), and how much of that was questions. The amounts are estimates in US dollars from the tokens used and Anthropic's list prices (`AI_PRICE_INPUT_PER_MTOK`, `AI_PRICE_OUTPUT_PER_MTOK` and `AI_PRICE_PER_WEB_SEARCH` in `.env`). The invoice in the Anthropic console is the reference.
 
 ## 10. What Claude does
 

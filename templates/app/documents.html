@@ -11,12 +11,26 @@
       </select><noscript><button class="btn small">OK</button></noscript>
     </form>
     <nav class="tag-list">
-      {% for t in tags %}<a href="{{ t.url }}" class="{% if params.category == t.value and not params.folder %}on{% endif %}">{% translate t.label %}<span class="count">{{ t.count }}</span></a>{% endfor %}
+      {% for t in tags %}<a href="{{ t.url }}" data-drop-category="{{ t.value }}" class="{% if params.category == t.value and not params.folder %}on{% endif %}">{% translate t.label %}<span class="count">{{ t.count }}</span></a>{% endfor %}
     </nav>
     {% if folders %}<h3 class="muted small">{% translate "Folders" %}</h3>
-    <nav class="tag-list">{% for f in folders %}<a href="{{ f.url }}" class="{% if params.folder == f.pk|stringformat:'s' %}on{% endif %}">📁 {{ f.name }}<span class="count">{{ f.n }}</span></a>{% endfor %}</nav>{% endif %}
-    {% if perms.core.add_document %}<p class="docs3-actions"><a class="btn small" href="{% admin_add 'document' %}{% if company %}?company={{ company.pk }}{% endif %}">{% translate "Upload" %}</a>
-      {% if company %}<a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a>{% endif %}</p>{% endif %}
+    <nav class="tag-list">{% for f in folders %}<a href="{{ f.url }}" data-drop-folder="{{ f.pk }}" class="{% if params.folder == f.pk|stringformat:'s' %}on{% endif %}">📁 {{ f.name }}<span class="count">{{ f.n }}</span></a>{% endfor %}</nav>{% endif %}
+    {% if perms.core.add_document %}
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" data-url="{% url 'document_upload' %}"
+         data-company="{{ params.company }}" data-category="{{ params.category }}" data-folder="{{ params.folder }}">
+      {% if not company %}<select id="drop-company" aria-label="{% translate 'Company the documents belong to' %}" onclick="event.stopPropagation()">
+        <option value="">{% translate "Company…" %}</option>
+        {% for c in upload_companies %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
+      </select>{% endif %}
+      <span class="dropzone-text">{% translate "Drop files or folders here, or click to choose files" %}</span>
+      <button type="button" class="link-button small" id="drop-folder-btn">{% translate "or choose a folder" %}</button>
+      <span class="muted small dropzone-hint">{% if params.folder %}{% translate "They go into the folder chosen above." %}{% elif params.category %}{% translate "They get the tag chosen above. Drop on another tag to give them that one." %}{% else %}{% translate "Drop on a tag to give them that tag. A dropped folder becomes a folder here." %}{% endif %}</span>
+      <input type="file" id="drop-files" multiple hidden>
+      <input type="file" id="drop-dir" webkitdirectory multiple hidden>
+      <div class="dropzone-status small" id="drop-status" aria-live="polite"></div>
+    </div>
+    {% if company %}<p class="docs3-actions"><a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a></p>{% endif %}
+    {% endif %}
   </aside>
 
   <div class="col-resizer" data-col="1" tabindex="0" title="{% translate 'Drag to resize, double-click to reset' %}" role="separator" aria-orientation="vertical" aria-label="{% translate 'Width of the tag column' %}"></div>
@@ -32,6 +46,7 @@
         <button class="btn" type="submit" id="doc-search">{% translate "Search" %}</button>
         {% if ai_enabled %}<button class="btn primary" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
         <span class="muted small" id="doc-scope" data-total="{{ total }}"></span>
+        {% if ai_enabled %}<a class="small" href="{% url 'document_questions' %}">{% translate "Questions and costs" %}</a>{% endif %}
       </div>
     </form>
     {% if question %}{% include "app/_document_answer.html" %}{% endif %}
@@ -111,6 +126,103 @@
       e.preventDefault(); save();
     });
     bar.addEventListener("dblclick", () => { widths = DEFAULT.slice(); apply(); try { localStorage.removeItem(KEY); } catch (e) {} });
+  });
+})();
+(function () {
+  // Upload by dropping files or whole folders (one request per file, with progress); a folder becomes a folder here.
+  const zone = document.getElementById("dropzone");
+  if (!zone) return;
+  const status = document.getElementById("drop-status");
+  const csrf = document.querySelector('#doc-form input[name="csrfmiddlewaretoken"]').value;
+  const filesInput = document.getElementById("drop-files"), dirInput = document.getElementById("drop-dir");
+  const SKIP = /^(\.|~\$)|^(thumbs\.db|desktop\.ini)$/i;
+  let busy = false;
+
+  const readAll = (reader) => new Promise((resolve) => {
+    const out = [];
+    const next = () => reader.readEntries((batch) => { if (!batch.length) return resolve(out); out.push(...batch); next(); },
+                                          () => resolve(out));
+    next();
+  });
+  async function walk(entry, list) {
+    if (entry.isFile) {
+      const file = await new Promise((res) => entry.file(res, () => res(null)));
+      if (file) list.push({file, relpath: entry.fullPath.replace(/^\//, "")});
+    } else if (entry.isDirectory) {
+      for (const child of await readAll(entry.createReader())) await walk(child, list);
+    }
+  }
+  async function fromDrop(dt) {
+    const list = [], entries = [];
+    for (const item of dt.items || []) { const e = item.webkitGetAsEntry && item.webkitGetAsEntry(); if (e) entries.push(e); }
+    if (!entries.length) return [...dt.files].map((file) => ({file, relpath: file.name}));
+    for (const e of entries) await walk(e, list);
+    return list;
+  }
+  async function upload(items, target) {
+    if (busy) return;
+    const company = zone.dataset.company || (document.getElementById("drop-company") || {}).value;
+    items = items.filter((it) => !SKIP.test(it.file.name));
+    if (!items.length) return;
+    if (!company) { status.innerHTML = '<span class="error">Choose first the company the documents belong to.</span>'; return; }
+    busy = true; zone.classList.add("busy");
+    let added = 0; const skipped = [], failed = [];
+    for (const [i, it] of items.entries()) {
+      status.textContent = `Uploading ${i + 1} of ${items.length}: ${it.relpath}`;
+      const form = new FormData();
+      form.append("file", it.file); form.append("relpath", it.relpath); form.append("company", company);
+      const onTarget = "category" in target || "folder" in target;    // dropped on a tag or folder: only that one
+      form.append("category", onTarget ? target.category || "" : zone.dataset.category);
+      form.append("folder", onTarget ? target.folder || "" : zone.dataset.folder);
+      try {
+        const r = await fetch(zone.dataset.url, {method: "POST", body: form, headers: {"X-CSRFToken": csrf}});
+        const data = await r.json().catch(() => ({error: `error ${r.status}`}));
+        if (data.error) failed.push(`${it.relpath}: ${data.error}`);
+        else if (data.skipped) skipped.push(`${it.relpath}: ${data.skipped}`);
+        else added++;
+      } catch (e) { failed.push(`${it.relpath}: no connection`); }
+    }
+    busy = false; zone.classList.remove("busy");
+    const esc = (t) => t.replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+    let html = `<strong>${added} added</strong>`;
+    if (skipped.length) html += `, ${skipped.length} already here`;
+    if (failed.length) html += `, <span class="error">${failed.length} not uploaded</span>`;
+    const details = skipped.concat(failed);
+    if (details.length) html += `<ul>${details.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`;
+    const next = new URL(location.href);
+    if (!zone.dataset.company) next.searchParams.set("company", company);
+    for (const key of ["category", "folder"]) {             // show where they went: the tag or folder dropped on
+      if (!(key in target)) continue;
+      next.searchParams.delete("category"); next.searchParams.delete("folder");
+      if (target[key]) next.searchParams.set(key, target[key]);
+    }
+    next.searchParams.delete("q"); next.searchParams.delete("page");
+    if (!details.length) { location.href = next; return; }
+    status.innerHTML = html + `<a class="btn small" href="${esc(next.toString())}">Show the documents</a>`;
+  }
+
+  zone.addEventListener("click", (e) => { if (!e.target.closest("select, button, a")) filesInput.click(); });
+  zone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); filesInput.click(); } });
+  document.getElementById("drop-folder-btn").addEventListener("click", (e) => { e.stopPropagation(); dirInput.click(); });
+  filesInput.addEventListener("change", () => { upload([...filesInput.files].map((f) => ({file: f, relpath: f.name})), {}); filesInput.value = ""; });
+  dirInput.addEventListener("change", () => { upload([...dirInput.files].map((f) => ({file: f, relpath: f.webkitRelativePath || f.name})), {}); dirInput.value = ""; });
+
+  // Files dragged from the computer can be dropped on the zone, on a tag, on a folder, or anywhere on the page.
+  const isFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  let depth = 0, over = null;
+  const mark = (el) => { if (over) over.classList.remove("drop-over"); over = el; if (el) el.classList.add("drop-over"); };
+  const targetOf = (e) => e.target.closest && e.target.closest("[data-drop-category], [data-drop-folder], #dropzone");
+  document.addEventListener("dragenter", (e) => { if (!isFiles(e)) return; depth++; document.body.classList.add("dragging-files"); });
+  document.addEventListener("dragleave", (e) => { if (!isFiles(e)) return; if (--depth <= 0) { depth = 0; document.body.classList.remove("dragging-files"); mark(null); } });
+  document.addEventListener("dragover", (e) => { if (!isFiles(e)) return; e.preventDefault(); mark(targetOf(e) || zone); });
+  document.addEventListener("drop", async (e) => {
+    if (!isFiles(e)) return;
+    e.preventDefault(); depth = 0; document.body.classList.remove("dragging-files");
+    const el = targetOf(e); mark(null);
+    const target = {};
+    if (el && "dropCategory" in el.dataset) target.category = el.dataset.dropCategory;
+    if (el && "dropFolder" in el.dataset) target.folder = el.dataset.dropFolder;
+    upload(await fromDrop(e.dataTransfer), target);
   });
 })();
 </script>

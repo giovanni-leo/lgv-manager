@@ -55,6 +55,7 @@ FK_ACTIONS = [
     ("co_investors", "fund_id", "investing_entities", "RESTRICT"),
     ("documents", "fund_id", "investing_entities", "RESTRICT"),
     ("inbound_emails", "fund_id", "investing_entities", "RESTRICT"),
+    ("ai_jobs", "fund_id", "investing_entities", "RESTRICT"),
     ("funding_rounds", "company_id", "companies", "CASCADE"),
     ("funding_round_investors", "funding_round_id", "funding_rounds", "CASCADE"),
     ("funding_round_investors", "co_investor_id", "co_investors", "NO ACTION"),

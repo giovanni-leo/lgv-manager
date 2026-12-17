@@ -63,7 +63,7 @@ class InboundEmail(models.Model):
 class AiJob(models.Model):
     """A unit of work for the background worker that calls Claude."""
 
-    objects = FundScopedManager("company__fund", "deal__fund", "inbound_email__fund")
+    objects = FundScopedManager("fund", "company__fund", "deal__fund", "inbound_email__fund")
 
 
     class Kind(models.TextChoices):
@@ -98,6 +98,11 @@ class AiJob(models.Model):
     output_tokens = models.IntegerField(_("output tokens"), default=0, db_default=0)
     web_searches = models.IntegerField(_("web searches"), default=0, db_default=0)
     params = models.JSONField(_("parameters"), default=dict, blank=True, db_default={})
+    fund = models.ForeignKey("InvestingEntity", on_delete=models.PROTECT, null=True, blank=True, editable=False,
+                             related_name="+", verbose_name=_("fund"),
+                             help_text=_("The fund whose documents and records the job may read."))
+    in_history = models.BooleanField(_("in the question history"), default=True, db_default=True,
+                                     help_text=_("Off when removed from the list; its cost still counts."))
 
     class Meta:
         db_table = "ai_jobs"
@@ -114,15 +119,34 @@ class AiJob(models.Model):
     def __str__(self):
         return f"{self.get_kind_display()} #{self.pk} ({self.get_status_display()})"
 
+    def save(self, *args, **kwargs):
+        if self.fund_id is None:
+            from core.scoping import default_fund
+
+            owners = (self.company, self.deal, self.inbound_email)
+            self.fund = next((o.fund for o in owners if o is not None and o.fund_id), None) or default_fund()
+        super().save(*args, **kwargs)
+
     @property
     def is_active(self):
         return self.status in (self.Status.QUEUED, self.Status.RUNNING)
 
+    @staticmethod
+    def cost_expression():
+        """The estimated cost in US dollars as a database expression, to add up many jobs."""
+        from django.db.models import ExpressionWrapper, F, FloatField
+
+        return ExpressionWrapper(
+            (F("input_tokens") * settings.AI_PRICE_INPUT_PER_MTOK
+             + F("output_tokens") * settings.AI_PRICE_OUTPUT_PER_MTOK) / 1_000_000.0
+            + F("web_searches") * settings.AI_PRICE_PER_WEB_SEARCH, output_field=FloatField())
+
     @property
     def cost_usd(self):
-        """Approximate model cost (token prices from settings; web search fees not included)."""
-        return (self.input_tokens * settings.AI_PRICE_INPUT_PER_MTOK
-                + self.output_tokens * settings.AI_PRICE_OUTPUT_PER_MTOK) / 1_000_000
+        """Estimated cost in US dollars: tokens at the list prices in the settings, plus web searches."""
+        return ((self.input_tokens * settings.AI_PRICE_INPUT_PER_MTOK
+                 + self.output_tokens * settings.AI_PRICE_OUTPUT_PER_MTOK) / 1_000_000
+                + self.web_searches * settings.AI_PRICE_PER_WEB_SEARCH)
 
 
 class Suggestion(models.Model):

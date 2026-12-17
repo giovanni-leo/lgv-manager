@@ -422,3 +422,29 @@ a.plain:hover { color: var(--accent); }
 .user-menu .menu-list a, .user-menu .menu-list button { padding: .4rem .7rem; text-align: left; border-radius: 6px; }
 .user-menu .menu-list a:hover, .user-menu .menu-list button:hover { background: #f5f6f8; }
 .user-menu > summary::before { content: none !important; }
+
+/* Documents: dropping files and folders to upload them */
+.dropzone { margin-top: .9rem; border: 1.5px dashed var(--line); border-radius: var(--radius); padding: .7rem .7rem .6rem;
+  display: flex; flex-direction: column; gap: .3rem; align-items: flex-start; cursor: pointer; font-size: .85rem;
+  background: var(--card); transition: background .12s, border-color .12s; }
+.dropzone:hover, .dropzone:focus-visible { border-color: var(--accent); }
+.dropzone select { width: 100%; }
+.dropzone.busy { cursor: progress; }
+.dropzone-status:empty { display: none; }
+.dropzone-status ul { margin: .3rem 0; padding-left: 1rem; max-height: 10rem; overflow: auto; }
+body.dragging-files .dropzone { border-color: var(--accent); background: var(--accent-soft); }
+body.dragging-files [data-drop-category], body.dragging-files [data-drop-folder] { outline: 1px dashed var(--line); outline-offset: -1px; }
+.drop-over, body.dragging-files .drop-over { background: var(--accent-soft) !important; outline: 2px solid var(--accent) !important; }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
+.error { color: var(--bad); }
+
+/* Questions and costs */
+.kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 52rem; }
+.inline-form { display: flex; gap: .4rem; margin: 0 0 .8rem; max-width: 36rem; }
+.inline-form input[type=search] { flex: 1; }
+.question-history { list-style: none; padding: 0; margin: 0; max-width: 60rem; }
+.question-history li { display: flex; gap: .5rem; align-items: flex-start; border-bottom: 1px solid var(--line); padding: .6rem 0; }
+.question-history li > a { flex: 1; display: flex; flex-direction: column; gap: .2rem; color: var(--fg); text-decoration: none; min-width: 0; }
+.question-history li > a:hover strong { color: var(--accent); }
+.question-history .answer-excerpt { font-size: .88rem; }
+@media (max-width: 700px) { .kpis.kpis-3 { grid-template-columns: 1fr; } }

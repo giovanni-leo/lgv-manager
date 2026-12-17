@@ -5,6 +5,6 @@
   {% else %}
   <div class="answer-text">{{ question.job.summary|linebreaks }}</div>
   {% if question.cited %}<p class="small">{% translate "From" %}: {% for d in question.cited %}<a href="?{% for k, v in params.items %}{% if v %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}doc={{ d.pk }}" hx-get="{% url 'document_view' d.pk %}" hx-target="#doc-preview">{{ d.title }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-  <p class="muted small">{% blocktranslate count n=question.job.params.read|default:0 %}{{ n }} document read{% plural %}{{ n }} documents read{% endblocktranslate %}</p>
+  <p class="muted small">{% blocktranslate count n=question.job.params.read|default:0 %}{{ n }} document read{% plural %}{{ n }} documents read{% endblocktranslate %} · $ {{ question.job.cost_usd|floatformat:2 }} · <a href="{% url 'document_questions' %}">{% translate "Questions and costs" %}</a></p>
   {% endif %}
 </div>

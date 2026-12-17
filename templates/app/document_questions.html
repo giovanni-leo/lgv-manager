@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Questions and costs" %} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{% url 'documents' %}">← {% translate "Documents" %}</a></p>
+<h1>{% translate "Questions and costs" %}</h1>
+<dl class="kpis kpis-3">
+  {% for label, t in totals %}
+  <div class="kpi"><dt>{% translate label %}</dt><dd>$ {{ t.cost|floatformat:2 }}
+    <small>{% blocktranslate count n=t.questions %}{{ n }} question{% plural %}{{ n }} questions{% endblocktranslate %}{% if t.questions %} · $ {{ t.questions_cost|floatformat:2 }}{% endif %}</small></dd></div>
+  {% endfor %}
+</dl>
+<p class="muted small">{% blocktranslate %}Everything Claude did in this fund: questions, web research, emails, cap tables, report drafts. An estimate from the tokens used and Anthropic's list prices; the invoice in the Anthropic console is the reference.{% endblocktranslate %}</p>
+
+<h2>{% translate "Your questions" %}</h2>
+<form method="get" class="inline-form"><input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search questions and answers…' %}" aria-label="{% translate 'Search' %}">
+  <button class="btn small">{% translate "Search" %}</button></form>
+<ul class="question-history">
+  {% for job in page %}
+  <li>
+    <a href="{{ job.url }}">
+      <strong>{{ job.params.question }}</strong>
+      {% if job.status == "failed" %}<span class="notice small">{{ job.error|default:_("Claude could not answer.") }}</span>
+      {% elif job.summary %}<span class="answer-excerpt">{{ job.summary|truncatechars:260 }}</span>
+      {% else %}<span class="muted small">{% translate "Claude is reading the documents…" %}</span>{% endif %}
+      <span class="muted small">{{ job.created_at|date:"Y-m-d H:i" }}{% if job.company %} · {{ job.company.name }}{% endif %}
+        {% if job.ticked %} · {% blocktranslate count n=job.ticked %}{{ n }} ticked document{% plural %}{{ n }} ticked documents{% endblocktranslate %}{% endif %}
+        {% if job.params.read %} · {% blocktranslate count n=job.params.read %}{{ n }} document read{% plural %}{{ n }} documents read{% endblocktranslate %}{% endif %}
+        · <strong>$ {{ job.cost_usd|floatformat:2 }}</strong></span>
+    </a>
+    <form method="post" action="{% url 'document_question_remove' job.pk %}" onsubmit="return confirm('{% translate "Remove this question from the list? Its cost still counts in the totals." %}')">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn small subtle" title="{% translate 'Remove from the list' %}" aria-label="{% translate 'Remove from the list' %}">✕</button></form>
+  </li>
+  {% empty %}<li class="muted">{% if q %}{% translate "No question found." %}{% else %}{% translate "No questions to Claude yet." %}{% endif %}</li>{% endfor %}
+</ul>
+{% if page.paginator.num_pages > 1 %}<p class="pager">
+  {% if page.has_previous %}<a class="btn small" href="?q={{ q|urlencode }}&page={{ page.previous_page_number }}">← {% translate "Previous" %}</a>{% endif %}
+  <span class="muted small">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn small" href="?q={{ q|urlencode }}&page={{ page.next_page_number }}">{% translate "Next" %} →</a>{% endif %}</p>{% endif %}
+{% endblock %}

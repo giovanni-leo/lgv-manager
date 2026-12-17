@@ -98,6 +98,7 @@ def documents(request):
         "company": company, "years": years, "selected_doc": selected,
         "preview": _preview_context(selected) if selected else None, "question": _question_context(question),
         "companies": Company.objects.filter(documents__isnull=False).distinct().order_by("name"),
+        "upload_companies": Company.objects.order_by("name") if company is None else (),
         "selected": params, "querystring": urlencode({k: v for k, v in params.items() if v}),
         "nav_section": "documents",
     })
@@ -185,3 +186,108 @@ def document_answer(request, pk):
     job = get_object_or_404(AiJob, pk=pk, kind=AiJob.Kind.DOCUMENT_QUESTION, requested_by=request.user)
     return render(request, "app/_document_answer.html", {"question": _question_context(job),
                                                          "params": {k: request.GET.get(k, "") for k in FILTERS}})
+
+
+# --- Uploading by dragging files or folders onto the page ------------------------------------
+
+def _folder_for(company, relpath):
+    """The folder named after the folder the file was dragged in with ("Series B", "Series B / Legal")."""
+    parts = [p.strip() for p in str(relpath or "").replace("\\", "/").split("/")[:-1] if p.strip()]
+    if not parts or company is None:
+        return None
+    name = " / ".join(parts)[:200]
+    folder, _ = DocumentFolder.objects.get_or_create(company=company, name=name)
+    return folder
+
+
+@require_POST
+@permission_required("core.add_document", raise_exception=True)
+def document_upload(request):
+    """One file per request (the page sends them one after the other and shows the progress)."""
+    import hashlib
+
+    from django.conf import settings
+    from django.http import JsonResponse
+
+    upload = request.FILES.get("file")
+    if upload is None:
+        return JsonResponse({"error": "No file received."}, status=400)
+    if upload.size > settings.DOCUMENT_MAX_UPLOAD_MB * 1024 * 1024:
+        return JsonResponse({"error": f"larger than {settings.DOCUMENT_MAX_UPLOAD_MB} MB"}, status=400)
+    company = Company.objects.filter(pk=request.POST.get("company") or 0).first() \
+        if str(request.POST.get("company", "")).isdigit() else None
+    if company is None:
+        return JsonResponse({"error": "Choose the company the documents belong to."}, status=400)
+    digest = hashlib.sha256()
+    for chunk in upload.chunks():
+        digest.update(chunk)
+    upload.seek(0)
+    existing = Document.objects.filter(company=company, sha256=digest.hexdigest()).first()
+    if existing:
+        return JsonResponse({"skipped": f"already here as “{existing.title}”", "id": existing.pk})
+    category = request.POST.get("category")
+    if category not in {c.value for c in Document.Category}:
+        category = Document.Category.OTHER
+    folder = None
+    if str(request.POST.get("folder", "")).isdigit():
+        folder = DocumentFolder.objects.filter(pk=int(request.POST["folder"]), company=company).first()
+    folder = _folder_for(company, request.POST.get("relpath")) or folder
+    doc = Document(company=company, category=category, folder=folder)
+    doc.file = upload
+    doc.save()
+    return JsonResponse({"id": doc.pk, "title": doc.title, "folder": folder.name if folder else ""})
+
+
+# --- Questions asked to Claude, and what they cost ----------------------------------------------
+
+def _cost_totals(jobs, start=None, end=None):
+    from django.db.models import Sum
+
+    if start is not None:
+        jobs = jobs.filter(created_at__gte=start)
+    if end is not None:
+        jobs = jobs.filter(created_at__lt=end)
+    jobs = jobs.annotate(cost=AiJob.cost_expression())
+    questions = jobs.filter(kind=AiJob.Kind.DOCUMENT_QUESTION)
+    return {"cost": jobs.aggregate(s=Sum("cost"))["s"] or 0,
+            "questions": questions.count(),
+            "questions_cost": questions.aggregate(s=Sum("cost"))["s"] or 0}
+
+
+@permission_required("core.view_document", raise_exception=True)
+def document_questions(request):
+    """The questions you asked Claude about the documents, to read again, with what Claude cost."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    now = timezone.localtime()
+    this_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    last_month = (this_month - timedelta(days=1)).replace(day=1)
+    jobs = AiJob.objects.all()
+    totals = [("This month", _cost_totals(jobs, this_month)),
+              ("Last month", _cost_totals(jobs, last_month, this_month)),
+              ("All time", _cost_totals(jobs))]
+    q = (request.GET.get("q") or "").strip()[:200]
+    mine = AiJob.objects.filter(kind=AiJob.Kind.DOCUMENT_QUESTION, requested_by=request.user, in_history=True)
+    if q:
+        mine = mine.filter(Q(params__question__icontains=q) | Q(summary__icontains=q))
+    page = Paginator(mine.select_related("company").order_by("-created_at"), 50).get_page(request.GET.get("page"))
+    for job in page:
+        params = {"company": job.company_id or "", "category": job.params.get("category", ""),
+                  "folder": job.params.get("folder", ""), "year": job.params.get("year", "")}
+        link = reverse("documents") + _link(params, q=job.params.get("question", ""), ask=job.pk)
+        job.url = link + "".join(f"&doc_ids={i}" for i in job.params.get("documents") or [])
+        job.ticked = len(job.params.get("documents") or [])
+    return render(request, "app/document_questions.html", {
+        "totals": totals, "page": page, "q": q, "nav_section": "documents"})
+
+
+@require_POST
+@permission_required("core.view_document", raise_exception=True)
+def document_question_remove(request, pk):
+    """Removes the question from your list; what it cost still counts in the totals."""
+    AiJob.objects.filter(pk=pk, kind=AiJob.Kind.DOCUMENT_QUESTION, requested_by=request.user).update(in_history=False)
+    messages.success(request, "Question removed from the list.")
+    return redirect(request.POST.get("next") if str(request.POST.get("next", "")).startswith("/documents/")
+                    else reverse("document_questions"))

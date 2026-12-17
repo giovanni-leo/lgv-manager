@@ -307,3 +307,104 @@ class SearchScopeTests(DocumentsPageTests):
                                                  "folder": self.folder.pk})
         job = AiJob.objects.get(kind="document_question")
         self.assertEqual((job.company, job.params["folder"]), (self.field, str(self.folder.pk)))
+
+
+class DropUploadTests(DocumentsPageTests):
+    def post(self, name, data, **fields):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        return self.client.post("/documents/upload/", {"file": SimpleUploadedFile(name, data), **fields})
+
+    def test_files_and_folders_dropped_on_the_page(self):
+        r = self.post("deck.pdf", tiny_pdf("Pitch deck 2026"), company=self.neuro.pk, category="pitch_deck",
+                      relpath="deck.pdf")
+        doc = Document.objects.get(pk=r.json()["id"])
+        self.assertEqual((doc.company, doc.category, doc.folder, doc.title), (self.neuro, "pitch_deck", None, "deck"))
+        # A dropped folder becomes a folder of the company, sub-folders included.
+        r = self.post("sha.pdf", tiny_pdf("Shareholders agreement"), company=self.neuro.pk,
+                      relpath="Series A/Legal/sha.pdf", folder=self.folder.pk)
+        doc = Document.objects.get(pk=r.json()["id"])
+        self.assertEqual((doc.folder.name, doc.folder.company, doc.category), ("Series A / Legal", self.neuro, "other"))
+        # Dropped on a folder: it goes in there; a folder of another company is ignored.
+        r = self.post("term.pdf", tiny_pdf("Term sheet"), company=self.field.pk, relpath="term.pdf", folder=self.folder.pk)
+        self.assertEqual(Document.objects.get(pk=r.json()["id"]).folder, self.folder)
+        # The same file twice in a company: kept once.
+        r = self.post("again.pdf", tiny_pdf("Term sheet"), company=self.field.pk, relpath="again.pdf")
+        self.assertIn("already here", r.json()["skipped"])
+        # No company chosen: refused.
+        r = self.post("x.pdf", tiny_pdf("x"), relpath="x.pdf")
+        self.assertEqual(r.status_code, 400)
+
+    def test_upload_needs_the_right(self):
+        reader = User.objects.create_user("r", "r@example.com", "a-long-test-password")
+        assign_role(reader, "viewer")
+        verified_client(self.client, reader)
+        self.assertEqual(self.post("x.pdf", tiny_pdf("x"), company=self.field.pk).status_code, 403)
+        self.assertNotContains(self.client.get("/documents/"), 'id="dropzone"')
+
+    def test_page_offers_the_drop_zone(self):
+        page = self.client.get("/documents/")
+        self.assertContains(page, 'id="dropzone"')
+        self.assertContains(page, 'id="drop-company"')                 # all companies: choose one first
+        self.assertContains(page, f'data-drop-category="investor_report"')
+        page = self.client.get("/documents/", {"company": self.field.pk})
+        self.assertNotContains(page, 'id="drop-company"')
+        self.assertContains(page, f'data-drop-folder="{self.folder.pk}"')
+
+
+class QuestionHistoryTests(DocumentsPageTests):
+    def test_questions_are_kept_with_their_cost(self):
+        from django.test import override_settings
+
+        from core.ai import jobs
+        from core.models import AiJob
+
+        with override_settings(AI_PRICE_INPUT_PER_MTOK=4, AI_PRICE_OUTPUT_PER_MTOK=20, AI_PRICE_PER_WEB_SEARCH=0.01):
+            job = jobs.queue_document_question("How long is the runway?", self.admin, company=self.neuro)
+            AiJob.objects.filter(pk=job.pk).update(status="done", summary="14 months.", input_tokens=100_000,
+                                                   output_tokens=10_000, params={**job.params, "read": 1})
+            AiJob.objects.create(kind="web_research", company=self.field, input_tokens=1_000_000, web_searches=10)
+            page = self.client.get("/documents/questions/")
+            self.assertContains(page, "How long is the runway?")
+            self.assertContains(page, "14 months.")
+            self.assertContains(page, "$ 0.60")                            # 0.4 + 0.2 for the question
+            totals = dict(page.context["totals"])["All time"]
+            self.assertAlmostEqual(totals["cost"], 0.6 + 4.1)              # all Claude work: the research too
+            self.assertEqual(totals["questions"], 1)
+            self.assertIn(f"ask={job.pk}", page.context["page"][0].url)
+            self.assertEqual(len(self.client.get("/documents/questions/", {"q": "nothing"}).context["page"]), 0)
+            # Removed from the list, still counted.
+            self.client.post(f"/documents/questions/{job.pk}/remove/")
+            page = self.client.get("/documents/questions/")
+            self.assertNotContains(page, "How long is the runway?")
+            self.assertEqual(dict(page.context["totals"])["All time"]["questions"], 1)
+
+    def test_other_peoples_questions_are_not_listed(self):
+        from core.ai import jobs
+
+        other = User.objects.create_superuser("o", "o@example.com", "a-long-test-password")
+        job = jobs.queue_document_question("Secret question?", other)
+        self.assertNotContains(self.client.get("/documents/questions/"), "Secret question?")
+        self.client.post(f"/documents/questions/{job.pk}/remove/")
+        job.refresh_from_db()
+        self.assertTrue(job.in_history)
+
+
+class QuestionFundTests(TestCase):
+    def test_a_question_on_all_companies_stays_in_its_fund(self):
+        from core.ai import jobs
+        from core.models import AiJob, InvestingEntity
+        from core.scoping import in_fund
+
+        a = InvestingEntity.objects.create(name="Fund A", code="A", kind="fund")
+        b = InvestingEntity.objects.create(name="Fund B", code="B", kind="fund")
+        user = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        with in_fund(a):
+            job = jobs.queue_document_question("Anything?", user)
+        self.assertEqual(job.fund, a)
+        self.assertEqual(jobs.job_fund(job), a)
+        with self.settings(FUND_SCOPE_INCLUDE_UNASSIGNED=False):
+            with in_fund(a):
+                self.assertTrue(AiJob.objects.filter(pk=job.pk).exists())
+            with in_fund(b):
+                self.assertFalse(AiJob.objects.filter(pk=job.pk).exists())
