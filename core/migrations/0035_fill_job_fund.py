@@ -12,11 +12,10 @@ UPDATE ai_jobs SET fund_id = (SELECT min(id) FROM investing_entities)
 
 
 def fill(apps, schema_editor):
-    from core import db_constraints
-
+    # Only the data: the foreign key is synced in 0036, in its own transaction (Postgres refuses to alter
+    # a table with pending trigger events from these updates).
     with schema_editor.connection.cursor() as cursor:
         cursor.execute(SQL)
-        db_constraints.apply_sql(cursor)
 
 
 class Migration(migrations.Migration):
