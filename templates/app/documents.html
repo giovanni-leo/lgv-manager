@@ -52,29 +52,51 @@
       <strong>{% translate "To verify" %}</strong>
       <span class="muted small">{% blocktranslate count n=total %}{{ n }} document waits for its company and tag{% plural %}{{ n }} documents wait for their company and tag{% endblocktranslate %}{% if to_verify.reading %} · <span id="reading" data-reading="{{ to_verify.reading }}">{% blocktranslate count n=to_verify.reading %}Claude is reading {{ n }}…{% plural %}Claude is reading {{ n }}…{% endblocktranslate %}</span>{% endif %}</span>
       {% if total and perms.core.change_document %}<span class="review-actions">
-        <button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_file_suggested' %}" id="file-ticked" disabled>✓ {% translate "File the ticked as suggested" %}</button>
-        {% if perms.core.delete_document %}<button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_discard' %}" id="discard-ticked" disabled onclick="return confirm('{% translate "Delete the ticked documents?" %}')">{% translate "Delete" %}</button>{% endif %}
-        <label class="small"><input type="checkbox" id="tick-all"> {% translate "all" %}</label></span>{% endif %}
+        <button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_file_suggested' %}" id="file-ticked" disabled>✓ {% translate "File the selected as suggested" %}</button>
+        {% if perms.core.delete_document %}<button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_discard' %}" id="discard-ticked" disabled onclick="return confirm('{% translate "Delete the ticked documents?" %}')">{% translate "Delete" %}</button>{% endif %}</span>{% endif %}
       {% if user.is_superuser %}<a class="small" href="{% url 'filing_settings' %}">{% translate "Automatic filing" %}</a>{% endif %}
     </div>
     {% endif %}
-    <ul class="doc-results">
+    <div class="list-toolbar">
+      <span class="sel-info"><span class="muted small" id="sel-count" data-total="{{ total }}">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %}</span>
+        <button type="button" class="link-button toolbar-link" id="sel-start" title="{% translate 'Choose several documents. With the mouse also Ctrl+click (Cmd+click on a Mac) or Shift+click.' %}">{% translate "Select" %}</button>
+        <button type="button" class="link-button toolbar-link" id="sel-all" hidden>{% translate "All" %}</button>
+        <button type="button" class="link-button toolbar-link" id="sel-done" hidden>{% translate "Done" %}</button></span>
+      <select name="sort" form="doc-form" class="sort-select" aria-label="{% translate 'Order of the documents' %}" onchange="this.form.requestSubmit()">
+        {% if q %}<option value="">{% translate "Most relevant" %}</option>{% endif %}
+        <option value="date"{% if params.sort == "date" or not q and not params.sort and not review %} selected{% endif %}>{% translate "Date of the document" %}</option>
+        <option value="uploaded"{% if params.sort == "uploaded" or review and not q and not params.sort %} selected{% endif %}>{% translate "Date uploaded" %}</option>
+        <option value="name"{% if params.sort == "name" %} selected{% endif %}>{% translate "Name (A–Z)" %}</option>
+      </select>
+      <span class="view-switch" role="group" aria-label="{% translate 'Show the documents as' %}">
+        <button type="button" data-view="thumbs" title="{% translate 'Thumbnails' %}" aria-label="{% translate 'Thumbnails' %}">▦</button>
+        <button type="button" data-view="names" title="{% translate 'List' %}" aria-label="{% translate 'List' %}">☰</button>
+      </span>
+    </div>
+    <ul class="doc-results view-thumbs" id="doc-results">
       {% for d in page %}
-      <li class="{% if selected_doc and selected_doc.pk == d.pk %}on{% endif %}">
-        <input type="checkbox" name="doc_ids" value="{{ d.pk }}" form="doc-form" aria-label="{% translate 'Select' %}"{% if d.pk in ticked %} checked{% endif %}>
-        <a class="doc-open" href="{{ d.url }}" hx-get="{% url 'document_view' d.pk %}" hx-target="#doc-preview" hx-push-url="{{ d.url }}"
-           onclick="document.querySelectorAll('.doc-results li.on').forEach(e=>e.classList.remove('on'));this.closest('li').classList.add('on')">
-          <strong>{% if review %}{{ d.suggested_title|default:d.title }}{% else %}{{ d.title }}{% endif %}</strong>
-          {% if review %}<span class="muted small">{{ d.source_path|default:d.original_filename }}</span>{% else %}<span class="muted small">{{ d.get_category_display }}{% if d.document_date %} · {{ d.document_date|date:"Y-m-d" }}{% endif %}{% if not company and d.company %} · {{ d.company.name }}{% endif %}</span>{% endif %}
+      <li class="doc-item{% if selected_doc and selected_doc.pk == d.pk %} on{% endif %}{% if d.pk in ticked %} selected{% endif %}" tabindex="0"
+          data-id="{{ d.pk }}" data-url="{{ d.url }}" data-view="{% url 'document_view' d.pk %}" data-title="{% if review %}{{ d.suggested_title|default:d.title }}{% else %}{{ d.title }}{% endif %}">
+        <input type="checkbox" name="doc_ids" value="{{ d.pk }}" form="doc-form" hidden{% if d.pk in ticked %} checked{% endif %}>
+        <span class="doc-check" aria-hidden="true">✓</span>
+        <span class="doc-thumb"><span class="doc-icon">{{ d|doc_icon }}</span><img loading="lazy" src="{% url 'document_thumb' d.pk %}" alt="" draggable="false" onerror="this.remove()" onload="this.previousElementSibling.remove()"></span>
+        <span class="doc-row-icon" aria-hidden="true">{{ d|doc_icon }}</span>
+        <span class="doc-main">
+          <a class="doc-open doc-title" href="{{ d.url }}">{% if review %}{{ d.suggested_title|default:d.title }}{% else %}{{ d.title }}{% endif %}</a>
+          {% if review %}<span class="muted small doc-sub">{{ d.source_path|default:d.original_filename }}</span>
+          {% else %}<span class="muted small doc-sub">{{ d.get_category_display }}{% if not company and d.company %} · {{ d.company.name }}{% endif %}</span>{% endif %}
           {% if d.snippet %}<span class="snippet">{{ d.snippet }}</span>{% endif %}
           {% if review %}{% include "app/_filing_suggestion.html" %}{% endif %}
-        </a>
+        </span>
+        <span class="doc-side muted small"><span>{% if d.document_date %}{{ d.document_date|date:"Y-m-d" }}{% else %}{{ d.uploaded_at|date:"Y-m-d" }}{% endif %}</span><span>{{ d.size_bytes|filesizeformat }}</span></span>
         {% if review and d.suggested_company_id and perms.core.change_document %}<form method="post" action="{% url 'documents_file_suggested' %}" class="file-one">{% csrf_token %}
           <input type="hidden" name="doc_ids" value="{{ d.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
           <button class="btn small" title="{% translate 'File as suggested' %}" aria-label="{% translate 'File as suggested' %}">✓</button></form>{% endif %}
       </li>
-      {% empty %}<li class="muted">{% if review %}{% translate "Nothing to verify. New files dropped above, and attachments of emails, wait here." %}{% elif q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents here yet." %}{% endif %}</li>{% endfor %}
+      {% empty %}<li class="muted doc-empty">{% if review %}{% translate "Nothing to verify. New files dropped above, and attachments of emails, wait here." %}{% elif q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents here yet." %}{% endif %}</li>{% endfor %}
     </ul>
+    <script>(function () { let v = "thumbs"; try { v = localStorage.getItem("docs-view") || v; } catch (e) {}
+      document.getElementById("doc-results").className = "doc-results view-" + v; })();</script>
     {% if page.paginator.num_pages > 1 %}
     <p class="pager">
       {% if page.has_previous %}<a class="btn small" href="?{{ querystring }}&page={{ page.previous_page_number }}">← {% translate "Previous" %}</a>{% endif %}
@@ -84,24 +106,28 @@
   </section>
 
   <div class="col-resizer" data-col="2" tabindex="0" title="{% translate 'Drag to resize, double-click to reset' %}" role="separator" aria-orientation="vertical" aria-label="{% translate 'Width of the document list' %}"></div>
+  <template id="bulk-tpl">
+    <div class="bulk-panel">
+      <h2><span class="bulk-count"></span> {% translate "documents selected" %}</h2>
+      <ul class="bulk-names"></ul>
+      <p class="muted small">{% translate "Search and Ask Claude now look only at these." %}</p>
+      {% if review %}{% if perms.core.change_document %}<p><button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_file_suggested' %}">✓ {% translate "File them as suggested" %}</button>
+        {% if perms.core.delete_document %}<button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_discard' %}" onclick="return confirm('{% translate "Delete the selected documents?" %}')">{% translate "Delete" %}</button>{% endif %}</p>{% endif %}
+      {% elif perms.core.change_document %}
+      <form method="post" action="{% url 'documents_set_tag' %}" class="bulk-tag">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="small">{% translate "Give them the tag" %}
+          <select name="category" required><option value="">—</option>{% for v, label in categories %}<option value="{{ v }}">{% translate label %}</option>{% endfor %}</select></label>
+        <button class="btn small">{% translate "Apply" %}</button>
+      </form>{% endif %}
+      <p><button type="button" class="link-button small bulk-clear">{% translate "Clear the selection" %}</button></p>
+    </div>
+  </template>
   <section class="docs3-preview" id="doc-preview">
     {% if preview %}{% include "app/_document_preview.html" %}{% else %}<p class="muted docs3-empty">{% translate "Choose a document to read it here." %}</p>{% endif %}
   </section>
 </div>
 <script>
-(function () {
-  // Which documents the search and Claude look at: the ticked ones, or all those listed.
-  const scope = document.getElementById("doc-scope");
-  const show = () => {
-    if (!scope) return;
-    const n = document.querySelectorAll('input[name="doc_ids"]:checked').length;
-    const total = Number(scope.dataset.total || 0);
-    scope.textContent = n ? `In the ${n} ticked document${n > 1 ? "s" : ""}` : `In the ${total} document${total === 1 ? "" : "s"} listed`;
-  };
-  document.addEventListener("change", (e) => { if (e.target.name === "doc_ids") show(); });
-  document.addEventListener("ticks", show);
-  show();
-})();
 (function () {
   // Column widths: drag the thin bars between the columns; the widths are remembered on this device.
   const grid = document.getElementById("docs3");
@@ -141,18 +167,107 @@
   });
 })();
 (function () {
-  // To verify: the bulk buttons work on the ticked documents; the list refreshes while Claude reads new ones.
-  const buttons = ["file-ticked", "discard-ticked"].map((id) => document.getElementById(id)).filter(Boolean);
-  const boxes = () => [...document.querySelectorAll('input[name="doc_ids"][form="doc-form"]')];
-  const sync = () => { const n = boxes().filter((b) => b.checked).length; buttons.forEach((b) => b.disabled = !n); };
-  const all = document.getElementById("tick-all");
-  if (all) all.addEventListener("change", () => { boxes().forEach((b) => b.checked = all.checked); sync();
-                                                   document.dispatchEvent(new Event("ticks")); });
-  document.addEventListener("change", (e) => { if (e.target.name === "doc_ids") sync(); });
-  sync();
+  // The list as in Paperbrain: thumbnails or names; a click opens the document, Ctrl/Cmd+click or Shift+click (or
+  // "Select") chooses several. The chosen ones are the ticked boxes of the search form: Search, Ask Claude and the
+  // buttons act on them. With two or more chosen, the right column lists them with what can be done to them all.
+  const list = document.getElementById("doc-results");
+  const items = () => [...list.querySelectorAll(".doc-item")];
+  const box = (li) => li.querySelector('input[name="doc_ids"]');
+  const chosen = () => items().filter((li) => box(li).checked);
+  const preview = document.getElementById("doc-preview");
+  const scope = document.getElementById("doc-scope"), count = document.getElementById("sel-count");
+  const startBtn = document.getElementById("sel-start"), allBtn = document.getElementById("sel-all"),
+        doneBtn = document.getElementById("sel-done");
+  const bulkButtons = ["file-ticked", "discard-ticked"].map((id) => document.getElementById(id)).filter(Boolean);
+  let selecting = false, anchor = null, saved = null;
+
+  function render() {
+    const picked = chosen(), n = picked.length, total = Number(count.dataset.total || 0);
+    items().forEach((li) => { li.classList.toggle("selected", box(li).checked); li.setAttribute("aria-pressed", box(li).checked); });
+    list.classList.toggle("selecting", selecting || n > 0);
+    count.textContent = n ? `${n} selected` : `${total} document${total === 1 ? "" : "s"}`;
+    count.classList.toggle("muted", !n);
+    count.classList.toggle("sel-count-on", !!n);
+    startBtn.hidden = selecting || n > 0;
+    allBtn.hidden = doneBtn.hidden = !(selecting || n > 0);
+    if (scope) scope.textContent = n ? `In the ${n} selected document${n > 1 ? "s" : ""}`
+                                     : `In the ${total} document${total === 1 ? "" : "s"} listed`;
+    bulkButtons.forEach((b) => b.disabled = !n);
+    if (n >= 2) {
+      if (saved === null) saved = preview.innerHTML;
+      const panel = document.getElementById("bulk-tpl").content.cloneNode(true);
+      panel.querySelector(".bulk-count").textContent = n;
+      const names = panel.querySelector(".bulk-names");
+      picked.slice(0, 8).forEach((li) => { const x = document.createElement("li"); x.textContent = li.dataset.title; names.append(x); });
+      if (n > 8) { const x = document.createElement("li"); x.className = "muted"; x.textContent = `and ${n - 8} more`; names.append(x); }
+      const tagForm = panel.querySelector(".bulk-tag");
+      if (tagForm) picked.forEach((li) => { const h = document.createElement("input"); h.type = "hidden"; h.name = "doc_ids";
+                                            h.value = li.dataset.id; tagForm.append(h); });
+      panel.querySelector(".bulk-clear").addEventListener("click", () => { selecting = false; setAll(false); });
+      preview.replaceChildren(panel);
+    } else if (saved !== null) {
+      preview.innerHTML = saved; saved = null;
+      if (window.htmx) htmx.process(preview);
+    }
+  }
+  function setAll(on) { items().forEach((li) => box(li).checked = on); render(); }
+  function toggle(li) { box(li).checked = !box(li).checked; anchor = li; render(); }
+  function range(li) {
+    const all = items(), from = all.indexOf(anchor || li), to = all.indexOf(li);
+    all.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((x) => box(x).checked = true);
+    render();
+  }
+  function open(li) {
+    items().forEach((x) => x.classList.toggle("on", x === li));
+    anchor = li;
+    if (saved !== null) saved = null;
+    if (window.htmx) {
+      htmx.ajax("GET", li.dataset.view, {target: "#doc-preview"});
+      history.pushState({}, "", li.dataset.url);
+    } else location.href = li.dataset.url;
+  }
+  function activate(li, e) {
+    if (e.shiftKey) range(li);
+    else if (e.ctrlKey || e.metaKey || selecting || chosen().length) toggle(li);
+    else open(li);
+  }
+  list.addEventListener("click", (e) => {
+    const li = e.target.closest(".doc-item");
+    if (!li || e.target.closest("form, button, select, input")) return;
+    e.preventDefault();
+    activate(li, e);
+  });
+  list.addEventListener("mousedown", (e) => { if (e.shiftKey) e.preventDefault(); });   // no text selection
+  list.addEventListener("keydown", (e) => {
+    const li = e.target.closest(".doc-item");
+    if (!li || e.target !== li) return;
+    if (e.key === " ") { e.preventDefault(); toggle(li); }
+    else if (e.key === "Enter") { e.preventDefault(); activate(li, e); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); (li.nextElementSibling || li).focus(); }
+    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); (li.previousElementSibling || li).focus(); }
+  });
+  startBtn.addEventListener("click", () => { selecting = true; render(); });
+  allBtn.addEventListener("click", () => setAll(true));
+  doneBtn.addEventListener("click", () => { selecting = false; setAll(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && chosen().length) { selecting = false; setAll(false); } });
+
+  // Thumbnails or names, remembered on this device.
+  document.querySelectorAll(".view-switch button").forEach((b) => {
+    const mark = () => document.querySelectorAll(".view-switch button").forEach((x) =>
+      x.setAttribute("aria-pressed", list.classList.contains("view-" + x.dataset.view)));
+    b.addEventListener("click", () => {
+      list.className = list.className.replace(/view-\w+/, "view-" + b.dataset.view);
+      try { localStorage.setItem("docs-view", b.dataset.view); } catch (e) {}
+      mark();
+    });
+    mark();
+  });
+  render();
+
+  // To verify: the list refreshes while Claude reads new documents (unless you are busy with it).
   if (document.getElementById("reading")) {
     setTimeout(function again() {
-      const busy = boxes().some((b) => b.checked) || new URL(location.href).searchParams.has("doc")
+      const busy = chosen().length || new URL(location.href).searchParams.has("doc")
         || document.activeElement && ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName);
       if (busy) return setTimeout(again, 6000);
       location.reload();

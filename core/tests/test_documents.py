@@ -167,7 +167,6 @@ class DocumentsBrowserTests(DocumentsPageTests):
 
     def test_word_file_is_shown_through_a_pdf_copy(self):
         import shutil
-        from unittest import skipUnless  # noqa: F401
 
         if not shutil.which("soffice"):
             self.skipTest("LibreOffice is not installed here")
@@ -295,7 +294,7 @@ class SearchScopeTests(DocumentsPageTests):
         self.assertEqual(titles(q="report", doc_ids=[self.spa.pk]), [])          # only the ticked one is searched
         self.assertEqual(titles(q="report"), ["Q1 report"])
         page = self.client.get("/documents/", {"doc_ids": [self.spa.pk]})
-        self.assertContains(page, f'value="{self.spa.pk}" form="doc-form" aria-label="Select" checked')   # stays ticked
+        self.assertContains(page, f'value="{self.spa.pk}" form="doc-form" hidden checked')   # stays ticked
 
     def test_claude_gets_the_listed_folder_too(self):
         from django.test import override_settings
@@ -495,3 +494,28 @@ class ToVerifyTests(DocumentsPageTests):
         page = self.client.get("/documents/", {"review": 1})
         self.assertContains(page, "Q1 2026 report")
         self.assertContains(page, "70%")
+
+
+class ThumbnailAndBulkTests(DocumentsPageTests):
+    def test_thumbnail_of_a_pdf_and_icon_otherwise(self):
+        import shutil
+
+        if not shutil.which("pdftoppm"):
+            self.skipTest("poppler is not installed")
+        r = self.client.get(f"/documents/{self.spa.pk}/thumb/")
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/jpeg"))
+        self.assertEqual(b"".join(r.streaming_content)[:2], b"\xff\xd8")
+        self.assertEqual(self.client.get(f"/documents/{self.charter.pk}/thumb/").status_code, 404)   # Word, no copy yet
+        page = self.client.get("/documents/")
+        self.assertContains(page, f'src="/documents/{self.spa.pk}/thumb/"')
+        self.assertContains(page, "📝")                                      # the Word file's icon
+
+    def test_give_the_selected_a_tag_and_sort(self):
+        self.client.post("/documents/set-tag/", {"doc_ids": [self.spa.pk, self.report.pk], "category": "legal"})
+        self.assertEqual(set(Document.objects.filter(category="legal").values_list("pk", flat=True)),
+                         {self.spa.pk, self.report.pk})
+        page = self.client.get("/documents/", {"sort": "name"})
+        self.assertEqual([d.title for d in page.context["page"]],
+                         ["Certificate of incorporation", "Q1 report", "Stock purchase agreement"])
+        page = self.client.get("/documents/", {"q": "report", "sort": "uploaded"})
+        self.assertEqual([d.title for d in page.context["page"]], ["Q1 report"])

@@ -20,7 +20,8 @@ from .services import office, search
 
 PAGE_SIZE = 60
 OPEN, CLOSE = "\x02", "\x03"
-FILTERS = ("company", "category", "folder", "year", "q", "review")
+FILTERS = ("company", "category", "folder", "year", "q", "review", "sort")
+SORTS = {"date": ("-document_date", "-uploaded_at"), "uploaded": ("-uploaded_at",), "name": ("title",)}
 PENDING = Document.Review.PENDING
 
 
@@ -69,7 +70,10 @@ def _filtered(g):
             rank=SearchRank("search", query),
             headline=SearchHeadline("extracted_text", query, config=search.CONFIG, start_sel=OPEN, stop_sel=CLOSE,
                                     max_words=28, min_words=12, max_fragments=2, fragment_delimiter=" … "),
-        ).order_by("-rank", "-document_date", "-uploaded_at")
+        )
+        qs = qs.order_by(*SORTS[g["sort"]]) if g.get("sort") in SORTS else qs.order_by("-rank", "-document_date")
+    elif g.get("sort") in SORTS:
+        qs = qs.order_by(*SORTS[g["sort"]], "-id")
     elif g.get("review") == "1":
         qs = qs.order_by("-uploaded_at", "-id")
     else:
@@ -121,7 +125,7 @@ def documents(request):
         "preview": _preview_context(selected) if selected else None, "question": _question_context(question),
         "companies": Company.objects.filter(documents__isnull=False).distinct().order_by("name"),
         "selected": params, "querystring": urlencode({k: v for k, v in params.items() if v}),
-        "review": review, "to_verify": review_link, "nav_section": "documents",
+        "review": review, "to_verify": review_link, "categories": Document.Category.choices, "nav_section": "documents",
     })
 
 
@@ -141,6 +145,43 @@ def document_view(request, pk):
     """The right column for one document (loaded without reloading the page)."""
     doc = get_object_or_404(Document.objects.select_related("company", "folder", "deal"), pk=pk)
     return render(request, "app/_document_preview.html", {"preview": _preview_context(doc)})
+
+
+@permission_required("core.view_document", raise_exception=True)
+def document_thumb(request, pk):
+    """The small picture of the document for the list (404: the page shows an icon instead)."""
+    from django.core.files.storage import default_storage
+
+    from .services import thumbnails
+
+    doc = get_object_or_404(Document, pk=pk)
+    path = thumbnails.thumbnail(doc)
+    if path is None:
+        raise Http404
+    response = FileResponse(default_storage.open(path, "rb"), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=86400"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@require_POST
+@permission_required("core.change_document", raise_exception=True)
+def documents_set_tag(request):
+    """Give the selected (filed) documents one tag."""
+    category = request.POST.get("category")
+    if category not in {c.value for c in Document.Category}:
+        messages.error(request, "Choose a tag.")
+    else:
+        ids = [int(i) for i in request.POST.getlist("doc_ids") if i.isdigit()]
+        docs = Document.objects.exclude(review_status=PENDING).filter(pk__in=ids)
+        n = 0
+        for doc in docs:                     # one by one, so that the change history records each
+            doc.category = category
+            doc.save(update_fields=["category"])
+            n += 1
+        messages.success(request, f"{n} document{'s' if n != 1 else ''} tagged “{Document.Category(category).label}”.")
+    nxt = request.POST.get("next") or ""
+    return redirect(nxt if nxt.startswith("/documents/") else reverse("documents"))
 
 
 @permission_required("core.view_document", raise_exception=True)

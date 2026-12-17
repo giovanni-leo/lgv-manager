@@ -140,3 +140,21 @@ def confidence(value):
     if value is None:
         return "–"
     return "chosen" if value >= 1 else f"{round(value * 100)}%"
+
+
+@register.filter
+def doc_icon(doc):
+    """An icon for the kind of file, shown when there is no thumbnail."""
+    name = (doc.original_filename or "").lower()
+    mime = (doc.mime_type or "").lower()
+    if mime.startswith("image/"):
+        return "🖼️"
+    if mime == "application/pdf" or name.endswith(".pdf"):
+        return "📄"
+    if name.endswith((".xls", ".xlsx", ".xlsm", ".csv", ".ods")):
+        return "📊"
+    if name.endswith((".ppt", ".pptx", ".odp")):
+        return "📽️"
+    if name.endswith((".doc", ".docx", ".odt", ".rtf")):
+        return "📝"
+    return "📃"

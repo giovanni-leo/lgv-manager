@@ -9,6 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends gettext postgresql-client \
       libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui fonts-liberation fonts-dejavu-core \
+      poppler-utils \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
