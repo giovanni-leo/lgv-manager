@@ -1,6 +1,6 @@
 {% load i18n vc %}{% with d=preview.doc %}
 {% if preview.filing and perms.core.change_document %}
-<form method="post" action="{% url 'document_file_one' d.pk %}" class="filing-form" id="filing-form">{% csrf_token %}
+<form method="post" action="{% url 'document_file_one' d.pk %}" class="filing-form" id="filing-form" onsubmit="this.next.value = location.pathname + location.search">{% csrf_token %}
   <input type="hidden" name="next" value="/documents/?review=1">
   <p class="small"><strong>📥 {% translate "To verify" %}</strong> · {% include "app/_filing_suggestion.html" %}</p>
   <div class="filing-grid">
@@ -15,10 +15,22 @@
     <label>{% translate "Date" %}<input type="date" name="document_date" value="{{ d.suggested_date|date:'Y-m-d' }}"></label>
   </div>
   <p class="filing-buttons"><button class="btn primary small">✓ {% translate "File" %}</button>
-    {% if perms.core.delete_document %}<button class="btn small subtle" form="discard-one" onclick="return confirm('{% translate "Delete this document?" %}')">{% translate "Delete" %}</button>{% endif %}
+    {% if perms.core.delete_document %}<button class="btn small subtle" form="trash-one">🗑 {% translate "Delete" %}</button>{% endif %}
     {% if d.source_path %}<span class="muted small">{{ d.source_path }}</span>{% endif %}</p>
 </form>
-<form method="post" action="{% url 'documents_discard' %}" id="discard-one" hidden>{% csrf_token %}<input type="hidden" name="doc_ids" value="{{ d.pk }}"></form>
+{% endif %}
+{% if perms.core.delete_document and not preview.trashed %}
+<form method="post" action="{% url 'documents_trash' %}" id="trash-one" hidden data-title="{{ d.title }}"
+      onsubmit="this.next.value = location.pathname + location.search; return confirm('{% translate "Move to the trash" %}: “' + this.dataset.title + '”?\n{% translate "It can be restored for 30 days." %}')">{% csrf_token %}
+  <input type="hidden" name="doc_ids" value="{{ d.pk }}"><input type="hidden" name="next"></form>
+{% endif %}
+{% if preview.trashed %}
+<div class="trash-notice">
+  <p>🗑 {% blocktranslate with day=d.deleted_at|date:"Y-m-d" until=preview.trashed.until|date:"Y-m-d" %}In the trash since {{ day }}. Deleted for good on {{ until }}.{% endblocktranslate %}</p>
+  {% if perms.core.delete_document %}<div class="trash-actions">
+    <form method="post" action="{% url 'documents_restore' %}" class="inline">{% csrf_token %}<input type="hidden" name="doc_ids" value="{{ d.pk }}"><button class="btn small primary">↩ {% translate "Restore" %}</button></form>
+    <form method="post" action="{% url 'documents_purge' %}" class="inline" onsubmit="return confirm('{% translate "Delete for good? This cannot be undone." %}')">{% csrf_token %}<input type="hidden" name="doc_ids" value="{{ d.pk }}"><button class="btn small subtle">{% translate "Delete for good" %}</button></form></div>{% endif %}
+</div>
 {% endif %}
 <header class="docs3-preview-head">
   <div><strong>{{ d.title }}</strong>
@@ -28,9 +40,40 @@
   <div class="head-actions">
     <a class="btn small" href="{{ d.file.url }}" download>⬇ {% translate "Original" %}</a>
     {% if preview.pdf_url %}<a class="btn small subtle" href="{{ preview.pdf_url }}" target="_blank" rel="noopener">↗ {% translate "Full screen" %}</a>{% endif %}
-    {% if perms.core.change_document %}<a class="btn small subtle" href="{% admin_change 'document' d.pk %}">{% translate "Edit" %}</a>{% endif %}
+    {% if perms.core.delete_document and not preview.trashed and not preview.filing %}<button class="btn small subtle" form="trash-one" title="{% translate 'Move to the trash (restorable for 30 days)' %}">🗑 {% translate "Delete" %}</button>{% endif %}
   </div>
 </header>
+{% if preview.details and perms.core.change_document %}
+<details class="doc-details"{% if open_details %} open{% endif %}>
+  <summary>✎ {% translate "Correct company, tag, folder, title or date" %}</summary>
+  <form method="post" action="{% url 'document_details' d.pk %}" onsubmit="this.next.value = location.pathname + location.search">{% csrf_token %}
+    <input type="hidden" name="next">
+    <div class="filing-grid">
+      <label>{% translate "Company" %}<select name="company" class="details-company">
+        {% for c in preview.details.companies %}<option value="{{ c.pk }}"{% if c.pk == d.company_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select></label>
+      <label>{% translate "Tag" %}<select name="category">
+        {% for v, label in preview.details.categories %}<option value="{{ v }}"{% if v == d.category %} selected{% endif %}>{% translate label %}</option>{% endfor %}
+      </select></label>
+      <label>{% translate "Folder" %}<select name="folder" class="details-folder">
+        <option value="none">— {% translate "none" %} —</option>
+        {% for f in preview.details.folders %}<option value="{{ f.pk }}" data-company="{{ f.company_id }}"{% if f.pk == d.folder_id %} selected{% endif %}>{{ f.name }}</option>{% endfor %}
+      </select></label>
+      <label>{% translate "Title" %}<input name="title" value="{{ d.title }}"></label>
+      <label>{% translate "Date" %}<input type="date" name="document_date" value="{{ d.document_date|date:'Y-m-d' }}"></label>
+    </div>
+    <p class="filing-buttons"><button class="btn primary small">{% translate "Save" %}</button>
+      <a class="small muted" href="{% admin_change 'document' d.pk %}" title="{% translate 'Notes, links to investments and the other fields, in Data' %}">{% translate "All fields" %}</a></p>
+  </form>
+  <script>(function () {           // the folders offered are those of the company chosen
+    const form = document.currentScript.closest("details").querySelector("form");
+    const company = form.querySelector(".details-company"), folder = form.querySelector(".details-folder");
+    const sync = () => { [...folder.options].forEach((o) => { if (o.dataset.company) o.hidden = o.dataset.company !== company.value; });
+                         if (folder.selectedOptions[0] && folder.selectedOptions[0].hidden) folder.value = "none"; };
+    company.addEventListener("change", sync); sync();
+  })();</script>
+</details>
+{% endif %}
 {% if preview.kind == "pdf" or preview.kind == "office" and not preview.failed %}
   <iframe class="docs3-frame" src="{{ preview.pdf_url }}#view=FitH" title="{{ d.title }}"></iframe>
   {% if preview.kind == "office" and not d.preview %}<p class="muted small">{% translate "Word, Excel and PowerPoint files are shown through a PDF copy, made the first time (a few seconds)." %}</p>{% endif %}

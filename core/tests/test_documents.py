@@ -452,9 +452,9 @@ class ToVerifyTests(DocumentsPageTests):
         self.assertEqual((doc.company, doc.category, doc.title, str(doc.document_date), doc.suggestion_accepted),
                          (self.field, "legal", "Letter from the lawyers", "2026-03-01", False))
         other = self.drop("other.pdf", tiny_pdf("Another letter"))
-        self.client.post("/documents/discard/", {"doc_ids": [other.pk, self.spa.pk]})   # filed ones are kept
+        self.client.post("/documents/trash/", {"doc_ids": [other.pk]})
         self.assertFalse(Document.objects.filter(pk=other.pk).exists())
-        self.assertTrue(Document.objects.filter(pk=self.spa.pk).exists())
+        self.assertTrue(Document.with_trash.filter(pk=other.pk).exists())          # in the trash
 
     def test_automatic_filing_and_settings(self):
         from core.services import filing
@@ -511,7 +511,7 @@ class ThumbnailAndBulkTests(DocumentsPageTests):
         self.assertContains(page, "📝")                                      # the Word file's icon
 
     def test_give_the_selected_a_tag_and_sort(self):
-        self.client.post("/documents/set-tag/", {"doc_ids": [self.spa.pk, self.report.pk], "category": "legal"})
+        self.client.post("/documents/change/", {"doc_ids": [self.spa.pk, self.report.pk], "category": "legal"})
         self.assertEqual(set(Document.objects.filter(category="legal").values_list("pk", flat=True)),
                          {self.spa.pk, self.report.pk})
         page = self.client.get("/documents/", {"sort": "name"})
@@ -519,3 +519,82 @@ class ThumbnailAndBulkTests(DocumentsPageTests):
                          ["Certificate of incorporation", "Q1 report", "Stock purchase agreement"])
         page = self.client.get("/documents/", {"q": "report", "sort": "uploaded"})
         self.assertEqual([d.title for d in page.context["page"]], ["Q1 report"])
+
+
+class CorrectAndTrashTests(DocumentsPageTests):
+    def test_correct_one_document(self):
+        other_folder = DocumentFolder.objects.create(company=self.neuro, name="Board")
+        r = self.client.post(f"/documents/{self.spa.pk}/details/", {
+            "company": self.neuro.pk, "category": "legal", "folder": "none", "title": "SPA (signed)",
+            "document_date": "2025-06-21", "next": f"/documents/?doc={self.spa.pk}"})
+        self.assertEqual(r["Location"], f"/documents/?doc={self.spa.pk}")
+        self.spa.refresh_from_db()
+        self.assertEqual((self.spa.company, self.spa.category, self.spa.folder, self.spa.title, str(self.spa.document_date)),
+                         (self.neuro, "legal", None, "SPA (signed)", "2025-06-21"))
+        # A folder of another company moves the document to that company.
+        self.client.post(f"/documents/{self.spa.pk}/details/", {"company": self.neuro.pk, "category": "legal",
+                                                                 "folder": self.folder.pk, "title": "SPA",
+                                                                 "document_date": ""})
+        self.spa.refresh_from_db()
+        self.assertEqual((self.spa.company, self.spa.folder, self.spa.document_date), (self.field, self.folder, None))
+        page = self.client.get("/documents/", {"doc": self.spa.pk})
+        self.assertContains(page, "Correct company, tag, folder, title or date")
+        self.assertContains(page, f'<option value="{other_folder.pk}" data-company="{self.neuro.pk}">Board</option>')
+
+    def test_change_several_and_refuse_a_duplicate(self):
+        r = self.client.post("/documents/change/", {"doc_ids": [self.spa.pk, self.charter.pk], "company": self.neuro.pk},
+                             HTTP_REFERER="http://testserver/documents/?company=%d" % self.field.pk)
+        self.assertEqual(r["Location"], f"/documents/?company={self.field.pk}")
+        self.assertEqual(set(Document.objects.filter(company=self.neuro).values_list("pk", flat=True)),
+                         {self.spa.pk, self.charter.pk, self.report.pk})
+        self.assertIsNone(Document.objects.get(pk=self.spa.pk).folder)            # the folder stays with Field
+        copy = make_document(self.field, "q1.pdf", tiny_pdf("Quarterly report cash runway 14 months"), title="Copy")
+        r = self.client.post("/documents/change/", {"doc_ids": [copy.pk], "company": self.neuro.pk}, follow=True)
+        self.assertContains(r, "already has this file")
+        self.assertEqual(Document.objects.get(pk=copy.pk).company, self.field)
+        self.client.post("/documents/change/", {"doc_ids": [copy.pk], "folder": self.folder.pk})  # drag onto a folder
+        self.assertEqual(Document.objects.get(pk=copy.pk).folder, self.folder)
+
+    def test_trash_restore_and_delete_for_good(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from core.services import trash
+
+        self.client.post("/documents/trash/", {"doc_ids": [self.spa.pk, self.report.pk]})
+        listed = lambda **p: sorted(d.title for d in self.client.get("/documents/", p).context["page"])  # noqa: E731
+        self.assertEqual(listed(), ["Certificate of incorporation"])
+        self.assertEqual(listed(q="runway"), [])                                       # not searchable either
+        self.assertEqual(self.field.documents.count(), 1)                              # nor on the company page
+        self.assertEqual(listed(trash=1), ["Q1 report", "Stock purchase agreement"])
+        page = self.client.get("/documents/", {"trash": 1, "doc": self.spa.pk})
+        self.assertContains(page, "In the trash since")
+        self.client.post("/documents/restore/", {"doc_ids": [self.spa.pk]})
+        self.assertEqual(listed(), ["Certificate of incorporation", "Stock purchase agreement"])
+        # The same file uploaded again while a copy is in the trash: the trashed copy goes.
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        data = tiny_pdf("Quarterly report cash runway 14 months")
+        r = self.client.post("/documents/upload/", {"file": SimpleUploadedFile("q1.pdf", data), "company": self.neuro.pk,
+                                                    "category": "investor_report", "relpath": "q1.pdf"})
+        self.assertNotEqual(r.json()["id"], self.report.pk)
+        self.assertFalse(Document.with_trash.filter(pk=self.report.pk).exists())
+        # After 30 days the trash is emptied for good.
+        self.client.post("/documents/trash/", {"doc_ids": [self.charter.pk]})
+        Document.with_trash.filter(pk=self.charter.pk).update(deleted_at=timezone.now() - timedelta(days=31))
+        self.assertEqual(trash.purge_expired(), 1)
+        self.assertFalse(Document.with_trash.filter(pk=self.charter.pk).exists())
+        self.client.post("/documents/trash/", {"doc_ids": [self.spa.pk]})
+        self.client.post("/documents/purge/", {"all": "1"})
+        self.assertFalse(trash.trashed().exists())
+
+    def test_viewer_cannot_change_or_delete(self):
+        reader = User.objects.create_user("r", "r@example.com", "a-long-test-password")
+        assign_role(reader, "viewer")
+        verified_client(self.client, reader)
+        self.assertEqual(self.client.post("/documents/trash/", {"doc_ids": [self.spa.pk]}).status_code, 403)
+        self.assertEqual(self.client.post("/documents/change/", {"doc_ids": [self.spa.pk], "category": "legal"}).status_code, 403)
+        page = self.client.get("/documents/", {"doc": self.spa.pk})
+        self.assertNotContains(page, "Correct company, tag")
+        self.assertNotContains(page, 'draggable="true"')

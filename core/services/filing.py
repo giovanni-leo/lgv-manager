@@ -205,6 +205,9 @@ def file(doc, company, category, title=None, document_date=None, auto=False):
     if twin is not None:
         remove(doc)
         return twin, f"“{twin.title}” was already filed for {company.name}: the copy was removed."
+    from . import trash
+
+    trash.purge_twins(doc.sha256, company)
     accepted = None
     if not auto and doc.suggestion_status == "done":
         accepted = doc.suggested_company_id == company.pk and doc.suggested_category == category
@@ -222,11 +225,43 @@ def file(doc, company, category, title=None, document_date=None, auto=False):
     return doc, ""
 
 
+NO_CHANGE = object()
+
+
+def refile(doc, company=None, category=None, folder=NO_CHANGE, title=None, document_date=NO_CHANGE):
+    """Correct a filed document. A folder belongs to a company: choosing one moves the document there too.
+    Returns an error message, or "" when saved."""
+    from . import trash
+
+    if folder is not NO_CHANGE and folder is not None:
+        company = folder.company
+    if company is not None and company.pk != doc.company_id:
+        twin = Document.objects.filter(sha256=doc.sha256, company=company).exclude(pk=doc.pk).first()
+        if twin is not None:
+            return f"“{doc.title}”: {company.name} already has this file, as “{twin.title}”."
+        trash.purge_twins(doc.sha256, company)
+        doc.company = company
+        doc.fund = company.fund or doc.fund
+        if doc.deal_id and company.pk not in (doc.deal.company_id, doc.deal.portfolio_company_id):
+            doc.deal = None
+        if doc.folder_id and doc.folder.company_id != company.pk:
+            doc.folder = None
+    if category:
+        doc.category = category
+    if folder is not NO_CHANGE:
+        doc.folder = folder
+    if title:
+        doc.title = title[:300]
+    if document_date is not NO_CHANGE:
+        doc.document_date = document_date
+    doc.save()
+    return ""
+
+
 def remove(doc):
-    for f in (doc.file, doc.preview):
-        if f:
-            f.delete(save=False)
-    doc.delete()
+    from . import trash
+
+    trash.purge(doc)
 
 
 def to_verify():

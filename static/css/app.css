@@ -536,3 +536,23 @@ body.dragging-files [data-drop-category], body.dragging-files [data-drop-folder]
 .bulk-names { margin: 0; padding-left: 1.1rem; font-size: .88rem; }
 .bulk-tag { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; }
 .bulk-tag label { display: flex; flex-direction: column; gap: .2rem; }
+
+/* Documents: correcting, dragging, the trash */
+.doc-details { border-bottom: 1px solid var(--line); padding-bottom: .4rem; margin-bottom: .4rem; }
+.doc-details summary { cursor: pointer; font-size: .82rem; color: var(--muted); list-style: none; }
+.doc-details summary::-webkit-details-marker { display: none; }
+.doc-details summary:hover, .doc-details[open] summary { color: var(--accent); }
+.doc-details form { margin-top: .5rem; }
+.trash-notice { background: var(--warn-soft); border-radius: 8px; padding: .5rem .8rem; margin-bottom: .5rem; font-size: .88rem; }
+.trash-notice p { margin: 0 0 .4rem; }
+.trash-actions { display: flex; gap: .4rem; }
+form.inline { display: inline; }
+.trash-nav { margin-top: .8rem; }
+.bulk-edit { display: flex; flex-direction: column; gap: .4rem; max-width: 24rem; }
+.bulk-edit label { display: flex; flex-direction: column; gap: .15rem; }
+.bulk-edit p { margin: 0; }
+.doc-item[draggable="true"] { -webkit-user-drag: element; }
+body.dragging-docs [data-drop-category]:not([data-drop-category=""]), body.dragging-docs [data-drop-folder],
+body.dragging-docs [data-drop-trash] { outline: 1px dashed var(--line); outline-offset: -1px; }
+.drag-badge { position: fixed; top: -100px; left: -100px; padding: .3rem .7rem; border-radius: 999px; background: var(--accent);
+  color: #fff; font: 600 .8rem/1.2 system-ui, sans-serif; }

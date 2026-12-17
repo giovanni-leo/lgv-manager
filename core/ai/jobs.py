@@ -311,6 +311,9 @@ def _save_attachments(company, deal, attachments, infos, sender="", subject=""):
         if existing:
             saved.append(existing)
             continue
+        from core.services import trash
+
+        trash.purge_twins(sha, None)
         doc = Document(company=None, deal=deal, review_status=Document.Review.PENDING,
                        title=(info.title if info else att["filename"])[:300],
                        suggested_title=(info.title[:300] if info and info.title else None),

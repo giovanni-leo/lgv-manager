@@ -45,7 +45,7 @@ def document_file(request, path):
 
     Only paths recorded on a document are served, so nothing else on disk can be reached.
     """
-    document = get_object_or_404(Document, file=path)
+    document = get_object_or_404(Document.with_trash, file=path)
     inline = (document.mime_type or "").startswith(("application/pdf", "image/"))
     response = FileResponse(document.file.open("rb"), as_attachment=not inline,
                             filename=document.original_filename, content_type=document.mime_type or None)

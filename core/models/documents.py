@@ -61,8 +61,16 @@ class DocumentFolder(models.Model):
         return f"{self.company} / {self.name}"
 
 
+class LiveDocuments(FundScopedManager("fund").__class__):
+    """Documents not in the trash: what every page, search and Claude job sees."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
 class Document(models.Model):
-    objects = FundScopedManager("fund")
+    objects = LiveDocuments()
+    with_trash = FundScopedManager("fund")       # the trash page, restoring, purging
 
     class Category(models.TextChoices):
         PITCH_DECK = "pitch_deck", _("Pitch deck")
@@ -143,6 +151,8 @@ class Document(models.Model):
     suggestion_reason = models.TextField(_("why"), null=True, blank=True, editable=False)
     suggestion_status = models.TextField(_("suggestion"), null=True, blank=True, editable=False,
                                          help_text=_("queued, done or failed"))
+    deleted_at = models.DateTimeField(_("in the trash since"), null=True, blank=True, editable=False,
+                                      help_text=_("Deleted documents stay in the trash for 30 days, then go for good."))
     suggestion_accepted = models.BooleanField(_("suggestion accepted"), null=True, blank=True, editable=False,
                                               help_text=_("Set when the document is filed: were company and tag the "
                                                           "ones suggested?"))

@@ -14,10 +14,13 @@
       <a href="{{ to_verify.url }}" class="{% if review %}on{% endif %}{% if to_verify.count %} has-pending{% endif %}">📥 {% translate "To verify" %}<span class="count">{{ to_verify.count }}</span></a>
     </nav>
     <nav class="tag-list">
-      {% for t in tags %}<a href="{{ t.url }}" data-drop-category="{{ t.value }}" class="{% if params.category == t.value and not params.folder and not review %}on{% endif %}">{% translate t.label %}<span class="count">{{ t.count }}</span></a>{% endfor %}
+      {% for t in tags %}<a href="{{ t.url }}" data-drop-category="{{ t.value }}" class="{% if params.category == t.value and not params.folder and not review and not in_trash %}on{% endif %}">{% translate t.label %}<span class="count">{{ t.count }}</span></a>{% endfor %}
     </nav>
     {% if folders %}<h3 class="muted small">{% translate "Folders" %}</h3>
     <nav class="tag-list">{% for f in folders %}<a href="{{ f.url }}" data-drop-folder="{{ f.pk }}" class="{% if params.folder == f.pk|stringformat:'s' %}on{% endif %}">📁 {{ f.name }}<span class="count">{{ f.n }}</span></a>{% endfor %}</nav>{% endif %}
+    {% if perms.core.delete_document or trash.count %}<nav class="tag-list trash-nav">
+      <a href="{{ trash.url }}" data-drop-trash class="{% if in_trash %}on{% endif %}" title="{% blocktranslate with n=trash.days %}Deleted documents, restorable for {{ n }} days. Drag documents here to delete them.{% endblocktranslate %}">🗑 {% translate "Trash" %}<span class="count">{{ trash.count }}</span></a>
+    </nav>{% endif %}
     {% if perms.core.add_document and company %}<p class="docs3-actions"><a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a></p>{% endif %}
   </aside>
 
@@ -30,14 +33,15 @@
       {% if params.folder %}<input type="hidden" name="folder" value="{{ params.folder }}">{% endif %}
       {% if params.year %}<input type="hidden" name="year" value="{{ params.year }}">{% endif %}
       {% if review %}<input type="hidden" name="review" value="1">{% endif %}
+      {% if in_trash %}<input type="hidden" name="trash" value="1">{% endif %}
       <textarea name="q" rows="2" id="doc-q" placeholder="{% translate 'Words to find, or a question for Claude…' %}" autocomplete="off">{{ q }}</textarea>
       <div class="docs3-search-actions">
         <button class="btn small search-btn" type="submit" id="doc-search">{% translate "Search" %}</button>
-        {% if ai_enabled and not review %}<button class="btn small search-btn" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents listed (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
+        {% if ai_enabled and not review and not in_trash %}<button class="btn small search-btn" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents listed (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
         <span class="docs3-meta muted small"><span id="doc-scope" data-total="{{ total }}" title="{% translate 'Tick documents to search or ask Claude about those only' %}"></span>{% if ai_enabled %} · <a href="{% url 'document_questions' %}" title="{% translate 'Your questions to Claude, and what Claude cost' %}">{% translate "Costs" %}</a>{% endif %}</span>
       </div>
     </form>
-    {% if perms.core.add_document %}
+    {% if perms.core.add_document and not in_trash %}
     <div class="dropzone" id="dropzone" tabindex="0" role="button" data-url="{% url 'document_upload' %}"
          data-company="{{ params.company }}" data-category="{% if not review %}{{ params.category }}{% endif %}" data-folder="{% if not review %}{{ params.folder }}{% endif %}" data-review="{{ to_verify.url }}">
       <span class="dropzone-text">{% translate "Drop files or folders here, or click to upload files or" %} <button type="button" class="link-button" id="drop-folder-btn">{% translate "a folder" %}</button></span>
@@ -47,13 +51,21 @@
     </div>
     {% endif %}
     {% if question %}{% include "app/_document_answer.html" %}{% endif %}
+    {% if in_trash %}
+    <div class="review-bar">
+      <strong>🗑 {% translate "Trash" %}</strong>
+      <span class="muted small">{% blocktranslate with n=trash.days %}Deleted documents go for good after {{ n }} days.{% endblocktranslate %}</span>
+      {% if total and perms.core.delete_document %}<form method="post" action="{% url 'documents_purge' %}" class="inline" onsubmit="return confirm('{% translate "Empty the trash? Its documents are deleted for good." %}')">{% csrf_token %}
+        <input type="hidden" name="all" value="1"><button class="btn small subtle">{% translate "Empty the trash" %}</button></form>{% endif %}
+    </div>
+    {% endif %}
     {% if review %}
     <div class="review-bar">
       <strong>{% translate "To verify" %}</strong>
       <span class="muted small">{% blocktranslate count n=total %}{{ n }} document waits for its company and tag{% plural %}{{ n }} documents wait for their company and tag{% endblocktranslate %}{% if to_verify.reading %} · <span id="reading" data-reading="{{ to_verify.reading }}">{% blocktranslate count n=to_verify.reading %}Claude is reading {{ n }}…{% plural %}Claude is reading {{ n }}…{% endblocktranslate %}</span>{% endif %}</span>
       {% if total and perms.core.change_document %}<span class="review-actions">
         <button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_file_suggested' %}" id="file-ticked" disabled>✓ {% translate "File the selected as suggested" %}</button>
-        {% if perms.core.delete_document %}<button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_discard' %}" id="discard-ticked" disabled onclick="return confirm('{% translate "Delete the ticked documents?" %}')">{% translate "Delete" %}</button>{% endif %}</span>{% endif %}
+        {% if perms.core.delete_document %}<button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_trash' %}" id="discard-ticked" disabled onclick="return confirm('{% translate "Move the selected documents to the trash?" %}')">🗑 {% translate "Delete" %}</button>{% endif %}</span>{% endif %}
       {% if user.is_superuser %}<a class="small" href="{% url 'filing_settings' %}">{% translate "Automatic filing" %}</a>{% endif %}
     </div>
     {% endif %}
@@ -73,9 +85,9 @@
         <button type="button" data-view="names" title="{% translate 'List' %}" aria-label="{% translate 'List' %}">☰</button>
       </span>
     </div>
-    <ul class="doc-results view-thumbs" id="doc-results">
+    <ul class="doc-results view-thumbs" id="doc-results"{% if perms.core.change_document %} data-edit-url="{% url 'documents_bulk_edit' %}"{% endif %}{% if perms.core.delete_document %} data-trash-url="{% url 'documents_trash' %}"{% endif %}>
       {% for d in page %}
-      <li class="doc-item{% if selected_doc and selected_doc.pk == d.pk %} on{% endif %}{% if d.pk in ticked %} selected{% endif %}" tabindex="0"
+      <li class="doc-item{% if selected_doc and selected_doc.pk == d.pk %} on{% endif %}{% if d.pk in ticked %} selected{% endif %}" tabindex="0"{% if not in_trash and perms.core.change_document %} draggable="true"{% endif %}
           data-id="{{ d.pk }}" data-url="{{ d.url }}" data-view="{% url 'document_view' d.pk %}" data-title="{% if review %}{{ d.suggested_title|default:d.title }}{% else %}{{ d.title }}{% endif %}">
         <input type="checkbox" name="doc_ids" value="{{ d.pk }}" form="doc-form" hidden{% if d.pk in ticked %} checked{% endif %}>
         <span class="doc-check" aria-hidden="true">✓</span>
@@ -93,7 +105,7 @@
           <input type="hidden" name="doc_ids" value="{{ d.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
           <button class="btn small" title="{% translate 'File as suggested' %}" aria-label="{% translate 'File as suggested' %}">✓</button></form>{% endif %}
       </li>
-      {% empty %}<li class="muted doc-empty">{% if review %}{% translate "Nothing to verify. New files dropped above, and attachments of emails, wait here." %}{% elif q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents here yet." %}{% endif %}</li>{% endfor %}
+      {% empty %}<li class="muted doc-empty">{% if in_trash %}{% translate "The trash is empty." %}{% elif review %}{% translate "Nothing to verify. New files dropped above, and attachments of emails, wait here." %}{% elif q %}{% translate "Nothing found. Scanned PDFs (images) cannot be searched inside; their title and file name can." %}{% else %}{% translate "No documents here yet." %}{% endif %}</li>{% endfor %}
     </ul>
     <script>(function () { let v = "thumbs"; try { v = localStorage.getItem("docs-view") || v; } catch (e) {}
       document.getElementById("doc-results").className = "doc-results view-" + v; })();</script>
@@ -110,16 +122,28 @@
     <div class="bulk-panel">
       <h2><span class="bulk-count"></span> {% translate "documents selected" %}</h2>
       <ul class="bulk-names"></ul>
+      {% if in_trash %}{% if perms.core.delete_document %}
+      <p><button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_restore' %}">↩ {% translate "Restore them" %}</button>
+        <button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_purge' %}" onclick="return confirm('{% translate "Delete them for good? This cannot be undone." %}')">{% translate "Delete for good" %}</button></p>{% endif %}
+      {% else %}
       <p class="muted small">{% translate "Search and Ask Claude now look only at these." %}</p>
-      {% if review %}{% if perms.core.change_document %}<p><button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_file_suggested' %}">✓ {% translate "File them as suggested" %}</button>
-        {% if perms.core.delete_document %}<button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_discard' %}" onclick="return confirm('{% translate "Delete the selected documents?" %}')">{% translate "Delete" %}</button>{% endif %}</p>{% endif %}
+      {% if review %}{% if perms.core.change_document %}<p><button class="btn small primary" form="doc-form" formmethod="post" formaction="{% url 'documents_file_suggested' %}">✓ {% translate "File them as suggested" %}</button></p>{% endif %}
       {% elif perms.core.change_document %}
-      <form method="post" action="{% url 'documents_set_tag' %}" class="bulk-tag">{% csrf_token %}
+      <form method="post" action="{% url 'documents_bulk_edit' %}" class="bulk-edit">{% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <label class="small">{% translate "Give them the tag" %}
-          <select name="category" required><option value="">—</option>{% for v, label in categories %}<option value="{{ v }}">{% translate label %}</option>{% endfor %}</select></label>
-        <button class="btn small">{% translate "Apply" %}</button>
-      </form>{% endif %}
+        <p class="muted small">{% translate "Change, for all of them (leave “—” to keep as it is):" %}</p>
+        <label class="small">{% translate "Tag" %}
+          <select name="category"><option value="">—</option>{% for v, label in categories %}<option value="{{ v }}">{% translate label %}</option>{% endfor %}</select></label>
+        <label class="small">{% translate "Company" %}
+          <select name="company"><option value="">—</option>{% for c in move_companies %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></label>
+        <label class="small">{% translate "Folder" %}
+          <select name="folder"><option value="">—</option><option value="none">{% translate "Out of their folder" %}</option>
+            {% for f in move_folders %}<option value="{{ f.pk }}">{{ f.company.name }} / {{ f.name }}</option>{% endfor %}</select></label>
+        <p><button class="btn small primary">{% translate "Apply" %}</button></p>
+      </form>
+      <p class="muted small">{% translate "Or drag them onto a tag or a folder on the left." %}</p>{% endif %}
+      {% if perms.core.delete_document %}<p><button class="btn small subtle" form="doc-form" formmethod="post" formaction="{% url 'documents_trash' %}" onclick="return confirm('{% translate "Move the selected documents to the trash? They can be restored for 30 days." %}')">🗑 {% translate "Delete" %}</button></p>{% endif %}
+      {% endif %}
       <p><button type="button" class="link-button small bulk-clear">{% translate "Clear the selection" %}</button></p>
     </div>
   </template>
@@ -200,7 +224,7 @@
       const names = panel.querySelector(".bulk-names");
       picked.slice(0, 8).forEach((li) => { const x = document.createElement("li"); x.textContent = li.dataset.title; names.append(x); });
       if (n > 8) { const x = document.createElement("li"); x.className = "muted"; x.textContent = `and ${n - 8} more`; names.append(x); }
-      const tagForm = panel.querySelector(".bulk-tag");
+      const tagForm = panel.querySelector(".bulk-edit");
       if (tagForm) picked.forEach((li) => { const h = document.createElement("input"); h.type = "hidden"; h.name = "doc_ids";
                                             h.value = li.dataset.id; tagForm.append(h); });
       panel.querySelector(".bulk-clear").addEventListener("click", () => { selecting = false; setAll(false); });
@@ -273,6 +297,63 @@
       location.reload();
     }, 6000);
   }
+})();
+(function () {
+  // Dragging documents (the selected ones, or the one dragged) onto a tag or a folder on the left changes it;
+  // onto the trash deletes them.
+  const TYPE = "application/x-vc-documents";
+  const list = document.getElementById("doc-results");
+  const csrf = document.querySelector('#doc-form input[name="csrfmiddlewaretoken"]').value;
+  const isDocs = (e) => [...(e.dataTransfer?.types || [])].includes(TYPE);
+  const target = (e) => e.target.closest && e.target.closest(
+    '[data-drop-category]:not([data-drop-category=""]), [data-drop-folder]' + (list.dataset.trashUrl ? ", [data-drop-trash]" : ""));
+  let over = null;
+  const mark = (el) => { if (over) over.classList.remove("drop-over"); over = el; if (el) el.classList.add("drop-over"); };
+  list.addEventListener("dragstart", (e) => {
+    const li = e.target.closest(".doc-item");
+    if (!li) return;
+    const picked = li.classList.contains("selected") ? [...list.querySelectorAll(".doc-item.selected")] : [li];
+    const ids = picked.map((x) => x.dataset.id);
+    e.dataTransfer.setData(TYPE, ids.join(","));
+    e.dataTransfer.setData("text/plain", ids.length > 1 ? `${ids.length} documents` : li.dataset.title);
+    e.dataTransfer.effectAllowed = "move";
+    if (ids.length > 1) {
+      const badge = Object.assign(document.createElement("div"), {className: "drag-badge", textContent: `${ids.length} documents`});
+      document.body.append(badge);
+      e.dataTransfer.setDragImage(badge, 12, 12);
+      setTimeout(() => badge.remove(), 0);
+    }
+    document.body.classList.add("dragging-docs");
+  });
+  document.addEventListener("dragend", () => { document.body.classList.remove("dragging-docs"); mark(null); });
+  document.addEventListener("dragover", (e) => {
+    if (!isDocs(e)) return;
+    const t = target(e);
+    mark(t);
+    if (t) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }
+  });
+  document.addEventListener("drop", async (e) => {
+    if (!isDocs(e)) return;
+    const t = target(e);
+    mark(null);
+    document.body.classList.remove("dragging-docs");
+    if (!t) return;
+    e.preventDefault();
+    const ids = e.dataTransfer.getData(TYPE).split(",").filter(Boolean);
+    const form = new FormData();
+    ids.forEach((i) => form.append("doc_ids", i));
+    form.append("next", location.pathname + location.search);
+    let url = list.dataset.editUrl;
+    if ("dropTrash" in t.dataset) {
+      if (!confirm(`Move ${ids.length > 1 ? ids.length + " documents" : "this document"} to the trash? They can be restored for 30 days.`)) return;
+      url = list.dataset.trashUrl;
+    } else if ("dropCategory" in t.dataset) form.append("category", t.dataset.dropCategory);
+    else form.append("folder", t.dataset.dropFolder);
+    if (!url) return;
+    // The answer is a redirect to this same page: reload it here, so that its message (what changed) shows.
+    await fetch(url, {method: "POST", body: form, headers: {"X-CSRFToken": csrf}, redirect: "manual"});
+    location.reload();
+  });
 })();
 (function () {
   // Upload by dropping files or whole folders (one request per file, with progress); a folder becomes a folder here.

@@ -16,11 +16,11 @@ from django.views.decorators.http import require_POST
 
 from .funds import active_fund  # noqa: F401
 from .models import AiJob, Company, Document, DocumentFolder
-from .services import office, search
+from .services import filing, office, search
 
 PAGE_SIZE = 60
 OPEN, CLOSE = "\x02", "\x03"
-FILTERS = ("company", "category", "folder", "year", "q", "review", "sort")
+FILTERS = ("company", "category", "folder", "year", "q", "review", "trash", "sort")
 SORTS = {"date": ("-document_date", "-uploaded_at"), "uploaded": ("-uploaded_at",), "name": ("title",)}
 PENDING = Document.Review.PENDING
 
@@ -46,7 +46,12 @@ def _filtered(g):
     """The documents listed (company, tag, folder, year; or those to verify), narrowed to the ticked ones if any,
     then searched."""
     q = (g.get("q") or "").strip()[:500]
-    if g.get("review") == "1":
+    if g.get("trash") == "1":
+        from .services import trash
+
+        base = trash.trashed()
+        qs = base.select_related("company", "folder", "deal")
+    elif g.get("review") == "1":
         base = Document.objects.filter(review_status=PENDING)
         qs = base.select_related("suggested_company", "folder", "deal")
     else:
@@ -74,6 +79,8 @@ def _filtered(g):
         qs = qs.order_by(*SORTS[g["sort"]]) if g.get("sort") in SORTS else qs.order_by("-rank", "-document_date")
     elif g.get("sort") in SORTS:
         qs = qs.order_by(*SORTS[g["sort"]], "-id")
+    elif g.get("trash") == "1":
+        qs = qs.order_by("-deleted_at", "-id")
     elif g.get("review") == "1":
         qs = qs.order_by("-uploaded_at", "-id")
     else:
@@ -97,22 +104,27 @@ def documents(request):
     review = params["review"] == "1"
     counts = dict(_filed(g).values_list("category").annotate(n=Count("id")))
     tags = [{"value": "", "label": "All documents", "count": sum(counts.values()),
-             "url": _link(params, category="", folder="", doc="", review="", q="")}]
+             "url": _link(params, category="", folder="", doc="", review="", trash="", q="")}]
     tags += [{"value": v, "label": label, "count": counts[v],
-              "url": _link(params, category=v, folder="", doc="", review="", q="")}
+              "url": _link(params, category=v, folder="", doc="", review="", trash="", q="")}
              for v, label in Document.Category.choices if counts.get(v)]
     from .services import filing
 
     pending = filing.to_verify()
     review_link = {"count": pending.count(), "url": _link({}, review="1"),
                    "reading": pending.filter(suggestion_status="queued").count()}
+    from .services import trash
+
+    trash_link = {"count": trash.trashed().count(), "url": _link({}, trash="1"), "days": trash.DAYS}
     company = Company.objects.filter(pk=params["company"]).first() if params["company"].isdigit() else None
-    folders = list(DocumentFolder.objects.filter(company=company).annotate(n=Count("documents"))) if company else []
+    live = Q(documents__deleted_at__isnull=True) & ~Q(documents__review_status=PENDING)
+    folders = list(DocumentFolder.objects.filter(company=company).annotate(n=Count("documents", filter=live))) \
+        if company else []
     for f in folders:
-        f.url = _link(params, folder=f.pk, category="", doc="", review="", q="")
+        f.url = _link(params, folder=f.pk, category="", doc="", review="", trash="", q="")
     selected = None
     if g.get("doc", "").isdigit():
-        selected = Document.objects.select_related("company", "folder", "deal").filter(pk=int(g["doc"])).first()
+        selected = Document.with_trash.select_related("company", "folder", "deal").filter(pk=int(g["doc"])).first()
     for doc in page:
         doc.url = _link(params, doc=doc.pk, page=g.get("page", ""))
     question = AiJob.objects.filter(kind=AiJob.Kind.DOCUMENT_QUESTION, pk=g.get("ask") or 0,
@@ -123,9 +135,12 @@ def documents(request):
         "page": page, "q": q, "total": page.paginator.count, "ticked": set(_ticked(g)), "params": params, "tags": tags, "folders": folders,
         "company": company, "years": years, "selected_doc": selected,
         "preview": _preview_context(selected) if selected else None, "question": _question_context(question),
-        "companies": Company.objects.filter(documents__isnull=False).distinct().order_by("name"),
+        "companies": Company.objects.filter(documents__isnull=False, documents__deleted_at__isnull=True)
+        .distinct().order_by("name"),
         "selected": params, "querystring": urlencode({k: v for k, v in params.items() if v}),
-        "review": review, "to_verify": review_link, "categories": Document.Category.choices, "nav_section": "documents",
+        "review": review, "to_verify": review_link, "in_trash": params["trash"] == "1", "trash": trash_link,
+        "move_companies": Company.objects.exclude(status="archived").order_by("name"),
+        "move_folders": DocumentFolder.objects.select_related("company").order_by("company__name", "name"), "categories": Document.Category.choices, "nav_section": "documents",
     })
 
 
@@ -134,16 +149,25 @@ def _preview_context(doc):
     context = {"doc": doc, "kind": how, "pdf_url": reverse("document_pdf", args=[doc.pk])
                if how in ("pdf", "office") else None,
                "failed": how == "office" and doc.preview_failed and not doc.preview}
-    if doc.to_verify:
-        context["filing"] = {"companies": Company.objects.exclude(status="archived").order_by("name"),
-                             "categories": Document.Category.choices}
+    companies = Company.objects.exclude(status="archived").order_by("name")
+    if doc.deleted_at:
+        from datetime import timedelta
+
+        from .services import trash
+
+        context["trashed"] = {"until": doc.deleted_at + timedelta(days=trash.DAYS)}
+    elif doc.to_verify:
+        context["filing"] = {"companies": companies, "categories": Document.Category.choices}
+    else:
+        context["details"] = {"companies": companies, "categories": Document.Category.choices,
+                              "folders": DocumentFolder.objects.select_related("company").order_by("name")}
     return context
 
 
 @permission_required("core.view_document", raise_exception=True)
 def document_view(request, pk):
     """The right column for one document (loaded without reloading the page)."""
-    doc = get_object_or_404(Document.objects.select_related("company", "folder", "deal"), pk=pk)
+    doc = get_object_or_404(Document.with_trash.select_related("company", "folder", "deal"), pk=pk)
     return render(request, "app/_document_preview.html", {"preview": _preview_context(doc)})
 
 
@@ -154,7 +178,7 @@ def document_thumb(request, pk):
 
     from .services import thumbnails
 
-    doc = get_object_or_404(Document, pk=pk)
+    doc = get_object_or_404(Document.with_trash, pk=pk)
     path = thumbnails.thumbnail(doc)
     if path is None:
         raise Http404
@@ -164,30 +188,118 @@ def document_thumb(request, pk):
     return response
 
 
+def _next(request, default=None):
+    """Back to the page the person was on: the "next" field, or else the page the form was sent from."""
+    from urllib.parse import urlsplit
+
+    nxt = request.POST.get("next") or ""
+    if not nxt.startswith("/documents/"):
+        ref = urlsplit(request.META.get("HTTP_REFERER") or "")
+        if ref.netloc == request.get_host() and ref.path == reverse("documents"):
+            nxt = ref.path + (f"?{ref.query}" if ref.query else "")
+    return nxt if nxt.startswith("/documents/") and not nxt.startswith("//") else (default or reverse("documents"))
+
+
+def _ids(request):
+    return [int(i) for i in request.POST.getlist("doc_ids") if i.isdigit()]
+
+
+def _choice(post):
+    """Company, tag and folder chosen in a form ("" = leave as it is, folder "none" = out of its folder)."""
+    company = Company.objects.filter(pk=int(post["company"])).first() if str(post.get("company", "")).isdigit() \
+        else None
+    category = post.get("category") if post.get("category") in {c.value for c in Document.Category} else None
+    folder = filing.NO_CHANGE
+    if post.get("folder") == "none":
+        folder = None
+    elif str(post.get("folder", "")).isdigit():
+        folder = DocumentFolder.objects.select_related("company").filter(pk=int(post["folder"])).first() \
+            or filing.NO_CHANGE
+    return company, category, folder
+
+
 @require_POST
 @permission_required("core.change_document", raise_exception=True)
-def documents_set_tag(request):
-    """Give the selected (filed) documents one tag."""
-    category = request.POST.get("category")
-    if category not in {c.value for c in Document.Category}:
-        messages.error(request, "Choose a tag.")
+def document_details(request, pk):
+    """Correct one filed document: company, tag, folder, title, date (the form above its preview)."""
+    doc = get_object_or_404(Document.objects.exclude(review_status=PENDING), pk=pk)
+    company, category, folder = _choice(request.POST)
+    date = filing.parse_day(request.POST.get("document_date"))
+    error = filing.refile(doc, company=company, category=category, folder=folder,
+                          title=(request.POST.get("title") or "").strip() or None, document_date=date)
+    if error:
+        messages.error(request, error)
     else:
-        ids = [int(i) for i in request.POST.getlist("doc_ids") if i.isdigit()]
-        docs = Document.objects.exclude(review_status=PENDING).filter(pk__in=ids)
-        n = 0
-        for doc in docs:                     # one by one, so that the change history records each
-            doc.category = category
-            doc.save(update_fields=["category"])
-            n += 1
-        messages.success(request, f"{n} document{'s' if n != 1 else ''} tagged “{Document.Category(category).label}”.")
-    nxt = request.POST.get("next") or ""
-    return redirect(nxt if nxt.startswith("/documents/") else reverse("documents"))
+        messages.success(request, f"“{doc.title}” saved.")
+    return redirect(_next(request))
+
+
+@require_POST
+@permission_required("core.change_document", raise_exception=True)
+def documents_bulk_edit(request):
+    """Give the selected (filed) documents a tag, a company or a folder; also what dragging them onto a tag or a
+    folder does."""
+    company, category, folder = _choice(request.POST)
+    if not (company or category or folder is not filing.NO_CHANGE):
+        messages.error(request, "Choose a tag, a company or a folder.")
+        return redirect(_next(request))
+    done, errors = 0, []
+    for doc in Document.objects.exclude(review_status=PENDING).filter(pk__in=_ids(request)):
+        error = filing.refile(doc, company=company, category=category, folder=folder)
+        if error:
+            errors.append(error)
+        else:
+            done += 1
+    if done:
+        messages.success(request, f"{done} document{'s' if done != 1 else ''} changed.")
+    for error in errors[:5]:
+        messages.error(request, error)
+    return redirect(_next(request))
+
+
+@require_POST
+@permission_required("core.delete_document", raise_exception=True)
+def documents_trash(request):
+    """Move the selected documents to the trash (also documents waiting in To verify)."""
+    from .services import trash
+
+    n = trash.trash(Document.objects.filter(pk__in=_ids(request)))
+    messages.success(request, f"{n} document{'s' if n != 1 else ''} moved to the trash. "
+                              f"They can be restored for {trash.DAYS} days.")
+    return redirect(_next(request))
+
+
+@require_POST
+@permission_required("core.delete_document", raise_exception=True)
+def documents_restore(request):
+    from .services import trash
+
+    restored, dropped = trash.restore(trash.trashed().filter(pk__in=_ids(request)))
+    messages.success(request, f"{restored} document{'s' if restored != 1 else ''} restored."
+                     + (f" {dropped} already filed again meanwhile: the copy in the trash was deleted." if dropped
+                        else ""))
+    return redirect(_next(request, reverse("documents") + "?trash=1"))
+
+
+@require_POST
+@permission_required("core.delete_document", raise_exception=True)
+def documents_purge(request):
+    """Delete for good: the selected documents in the trash, or all of them ("empty the trash")."""
+    from .services import trash
+
+    docs = trash.trashed() if request.POST.get("all") == "1" else trash.trashed().filter(pk__in=_ids(request))
+    n = 0
+    for doc in docs:
+        trash.purge(doc)
+        n += 1
+    messages.success(request, f"{n} document{'s' if n != 1 else ''} deleted for good.")
+    return redirect(reverse("documents") + "?trash=1")
 
 
 @permission_required("core.view_document", raise_exception=True)
 def document_pdf(request, pk):
     """The document as a PDF for reading: the file itself, or the PDF copy of a Word/Excel/PowerPoint file."""
-    doc = get_object_or_404(Document, pk=pk)
+    doc = get_object_or_404(Document.with_trash, pk=pk)
     how = office.kind(doc)
     if how == "pdf":
         source, name = doc.file, doc.original_filename
@@ -289,6 +401,9 @@ def document_upload(request):
     if twin:
         where = "in To verify" if twin.to_verify else f"for {twin.company.name}" if twin.company else "here"
         return JsonResponse({"skipped": f"already {where} as “{twin.title}”", "id": twin.pk})
+    from .services import trash
+
+    trash.purge_twins(digest.hexdigest(), company if company and category else None)
     if company and category:
         doc = Document(company=company, category=category, source_path=relpath,
                        folder=filing.folder_for(company, relpath) or folder)
@@ -306,8 +421,7 @@ def document_upload(request):
 # --- To verify: filing new documents ---------------------------------------------------------------
 
 def _back(request):
-    nxt = request.POST.get("next") or ""
-    return nxt if nxt.startswith("/documents/") else reverse("documents") + "?review=1"
+    return _next(request, reverse("documents") + "?review=1")
 
 
 @require_POST
@@ -349,21 +463,6 @@ def documents_file_suggested(request):
     if missing:
         messages.warning(request, f"{missing} without a suggested company: open {'it' if missing == 1 else 'them'} "
                                   "and choose it.")
-    return redirect(_back(request))
-
-
-@require_POST
-@permission_required("core.delete_document", raise_exception=True)
-def documents_discard(request):
-    """Delete ticked documents that are still waiting in To verify (filed documents are deleted in Data)."""
-    from .services import filing
-
-    ids = [int(i) for i in request.POST.getlist("doc_ids") if i.isdigit()]
-    gone = 0
-    for doc in filing.to_verify().filter(pk__in=ids):
-        filing.remove(doc)
-        gone += 1
-    messages.success(request, f"{gone} document{'s' if gone != 1 else ''} deleted.")
     return redirect(_back(request))
 
 

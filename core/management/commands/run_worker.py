@@ -57,6 +57,14 @@ class Command(BaseCommand):
                         log.info("Added %s exchange rate(s) from the ECB", added)
                 except Exception:  # offline or ECB down: try again later
                     log.warning("Could not load the ECB exchange rates", exc_info=True)
+                try:                                 # documents in the trash for more than 30 days go for good
+                    from core.services import trash
+
+                    gone = trash.purge_expired()
+                    if gone:
+                        log.info("Deleted %s document(s) from the trash for good", gone)
+                except Exception:
+                    log.exception("Could not empty the old documents from the trash")
             job = jobs.claim_next_job()
             if job:
                 log.info("Running %s", job)
