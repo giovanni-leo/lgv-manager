@@ -32,27 +32,18 @@
       {% if review %}<input type="hidden" name="review" value="1">{% endif %}
       <textarea name="q" rows="2" id="doc-q" placeholder="{% translate 'Words to find, or a question for Claude…' %}" autocomplete="off">{{ q }}</textarea>
       <div class="docs3-search-actions">
-        <button class="btn" type="submit" id="doc-search">{% translate "Search" %}</button>
-        {% if ai_enabled and not review %}<button class="btn primary" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
-        <span class="muted small" id="doc-scope" data-total="{{ total }}"></span>
-        {% if ai_enabled %}<a class="small" href="{% url 'document_questions' %}">{% translate "Questions and costs" %}</a>{% endif %}
+        <button class="btn small search-btn" type="submit" id="doc-search">{% translate "Search" %}</button>
+        {% if ai_enabled and not review %}<button class="btn small search-btn" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents listed (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
+        <span class="docs3-meta muted small"><span id="doc-scope" data-total="{{ total }}" title="{% translate 'Tick documents to search or ask Claude about those only' %}"></span>{% if ai_enabled %} · <a href="{% url 'document_questions' %}" title="{% translate 'Your questions to Claude, and what Claude cost' %}">{% translate "Costs" %}</a>{% endif %}</span>
       </div>
     </form>
     {% if perms.core.add_document %}
     <div class="dropzone" id="dropzone" tabindex="0" role="button" data-url="{% url 'document_upload' %}"
          data-company="{{ params.company }}" data-category="{% if not review %}{{ params.category }}{% endif %}" data-folder="{% if not review %}{{ params.folder }}{% endif %}" data-review="{{ to_verify.url }}">
-      <div class="dropzone-row">
-        <span class="dropzone-text">⤓ {% translate "Drop files or folders here, or click to choose files" %}</span>
-        <button type="button" class="link-button small" id="drop-folder-btn">{% translate "or a folder" %}</button>
-        {% if not company %}<select id="drop-company" aria-label="{% translate 'Company the documents belong to' %}" onclick="event.stopPropagation()">
-          <option value="">{% if ai_enabled %}{% translate "Company: Claude suggests it" %}{% else %}{% translate "Company: suggested from the names" %}{% endif %}</option>
-          {% for c in upload_companies %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
-        </select>{% endif %}
-      </div>
-      <span class="muted small dropzone-hint">{% if company and params.category and not review %}{% translate "They are filed straight away, with this company and tag." %}{% elif company %}{% translate "They wait in To verify with a suggested tag. Drop on a tag on the left to file them straight away with it." %}{% else %}{% translate "They wait in To verify, with a suggested company and tag." %}{% endif %}</span>
+      <span class="dropzone-text">{% translate "Drop files or folders here, or click to upload files or" %} <button type="button" class="link-button" id="drop-folder-btn">{% translate "a folder" %}</button></span>
       <input type="file" id="drop-files" multiple hidden>
       <input type="file" id="drop-dir" webkitdirectory multiple hidden>
-      <div class="dropzone-status small" id="drop-status" aria-live="polite"></div>
+      <div class="dropzone-status" id="drop-status" aria-live="polite"></div>
     </div>
     {% endif %}
     {% if question %}{% include "app/_document_answer.html" %}{% endif %}
@@ -66,8 +57,6 @@
         <label class="small"><input type="checkbox" id="tick-all"> {% translate "all" %}</label></span>{% endif %}
       {% if user.is_superuser %}<a class="small" href="{% url 'filing_settings' %}">{% translate "Automatic filing" %}</a>{% endif %}
     </div>
-    {% else %}
-    <p class="muted small">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %} · {% translate "tick documents to search or ask Claude about those only" %}</p>
     {% endif %}
     <ul class="doc-results">
       {% for d in page %}
@@ -203,7 +192,7 @@
   }
   async function upload(items, target) {
     if (busy) return;
-    const company = zone.dataset.company || (document.getElementById("drop-company") || {}).value;
+    const company = zone.dataset.company;
     items = items.filter((it) => !SKIP.test(it.file.name));
     if (!items.length) return;
     busy = true; zone.classList.add("busy");

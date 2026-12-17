@@ -349,10 +349,10 @@ class DropUploadTests(DocumentsPageTests):
     def test_page_offers_the_drop_zone(self):
         page = self.client.get("/documents/")
         self.assertContains(page, 'id="dropzone"')
-        self.assertContains(page, 'id="drop-company"')                 # all companies: may choose one
+        self.assertContains(page, "Drop files or folders here")
         self.assertContains(page, f'data-drop-category="investor_report"')
         page = self.client.get("/documents/", {"company": self.field.pk})
-        self.assertNotContains(page, 'id="drop-company"')
+        self.assertContains(page, f'data-company="{self.field.pk}"')
         self.assertContains(page, f'data-drop-folder="{self.folder.pk}"')
 
 

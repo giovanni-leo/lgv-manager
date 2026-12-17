@@ -306,8 +306,8 @@ def _save_attachments(company, deal, attachments, infos, sender="", subject=""):
     for att in attachments:
         sha = hashlib.sha256(att["data"]).hexdigest()
         info = by_name.get(att["filename"])
-        existing = Document.objects.filter(sha256=sha).filter(
-            Q(company=company) | Q(review_status=Document.Review.PENDING)).first()
+        same = Q(review_status=Document.Review.PENDING) | (Q(company=company) if company else Q(pk__in=[]))
+        existing = Document.objects.filter(sha256=sha).filter(same).first()
         if existing:
             saved.append(existing)
             continue
@@ -319,8 +319,10 @@ def _save_attachments(company, deal, attachments, infos, sender="", subject=""):
                        notes=f"Received by email from {sender}: {subject}"[:500])
         doc.file = ContentFile(att["data"], name=att["filename"])  # saved, and hashed, by doc.save()
         doc.save()
-        hint = (f"Attached to an email from {sender}, subject “{subject}”, which is about {company.name} "
-                f"(id {company.pk})" + (f"; the email reader saw it as: {info.category}" if info else "") + ".")
+        about = f", which is about {company.name} (id {company.pk})" if company else \
+            ", whose company could not be told from the email"
+        hint = (f"Attached to an email from {sender}, subject “{subject}”{about}"
+                + (f"; the email reader saw it as: {info.category}" if info else "") + ".")
         saved.append(filing.receive(doc, hints=[hint]))
     return saved
 
@@ -372,8 +374,12 @@ def run_email(job):
 
     company = inbound.company or match_company(extraction.company_name, extraction.company_website)
     if company is None and not extraction.company_name:
+        # The attachments still wait in To verify, where each one gets its own suggestion.
+        documents = _save_attachments(None, None, info["attachments"], extraction.attachments,
+                                      info["sender"], info["subject"])
         inbound.status = InboundEmail.Status.NEEDS_COMPANY
-        inbound.note = "Claude could not tell which company the email is about. Choose it and analyse again."
+        inbound.note = "Claude could not tell which company the email is about. Choose it and analyse again." + (
+            f" Its {len(documents)} attachment(s) wait in To verify on the Documents page." if documents else "")
         inbound.save()
         job.summary = inbound.note
         return

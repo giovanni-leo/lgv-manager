@@ -377,6 +377,19 @@ class EmailTests(TestCase):
         inbound = self.process(make_eml(), email_result("").model_copy(update={"company_website": ""}))
         self.assertEqual(inbound.status, "needs_company")
         self.assertFalse(Deal.objects.exists())
+        doc = Document.objects.get()                       # its attachment waits in To verify all the same
+        self.assertEqual((doc.review_status, doc.company, doc.deal), ("pending", None, None))
+        self.assertIn("could not be told", AiJob.objects.get(kind="document_filing").params["hints"][0])
+        self.assertIn("wait in To verify", inbound.note)
+        # Analysed again once the company is chosen: the attachment is not saved twice.
+        inbound.company = self.company
+        inbound.save()
+        AiJob.objects.create(kind="email", inbound_email=inbound)
+        with mock.patch.object(claude, "extract_email", return_value=(email_result(), claude.Usage(), [])):
+            jobs.run_job(jobs.claim_next_job())           # the email job runs before the waiting filing job
+        inbound.refresh_from_db()
+        self.assertEqual(inbound.status, "done")
+        self.assertEqual(Document.objects.count(), 1)
 
     def test_same_email_twice_is_stored_once(self):
         raw = make_eml()

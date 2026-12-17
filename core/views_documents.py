@@ -120,7 +120,6 @@ def documents(request):
         "company": company, "years": years, "selected_doc": selected,
         "preview": _preview_context(selected) if selected else None, "question": _question_context(question),
         "companies": Company.objects.filter(documents__isnull=False).distinct().order_by("name"),
-        "upload_companies": Company.objects.order_by("name") if company is None else (),
         "selected": params, "querystring": urlencode({k: v for k, v in params.items() if v}),
         "review": review, "to_verify": review_link, "nav_section": "documents",
     })
