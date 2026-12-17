@@ -1,10 +1,20 @@
 {% extends "base.html" %}{% load i18n vc %}
 {% block title %}{% translate "Documents" %} · {{ SITE_NAME }}<script>
 (function () {
+  // Enter searches, Ctrl/Cmd+Enter asks Claude, Shift+Enter starts a new line.
+  const q = document.getElementById("doc-q");
+  if (q) q.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault();
+    const ask = document.getElementById("doc-ask");
+    ((e.ctrlKey || e.metaKey) && ask ? ask : document.getElementById("doc-search")).click();
+  });
+})();
+(function () {
   // Column widths: drag the thin bars between the columns; the widths are remembered on this device.
   const grid = document.getElementById("docs3");
   const KEY = "docs3-columns", MIN = [140, 220];
-  let widths = [210, 400];
+  let widths = [210, 460];
   try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(saved)) widths = saved; } catch (e) {}
   const apply = () => grid.style.setProperty("--docs3-cols", `${widths[0]}px 6px ${widths[1]}px 6px minmax(0, 1fr)`);
   apply();
@@ -26,7 +36,7 @@
       bar.addEventListener("pointermove", move);
       bar.addEventListener("pointerup", stop, {once: true});
     });
-    bar.addEventListener("dblclick", () => { widths = [210, 400]; apply(); try { localStorage.removeItem(KEY); } catch (e) {} });
+    bar.addEventListener("dblclick", () => { widths = [210, 460]; apply(); try { localStorage.removeItem(KEY); } catch (e) {} });
   });
 })();
 </script>
@@ -58,9 +68,12 @@
       {% if params.category %}<input type="hidden" name="category" value="{{ params.category }}">{% endif %}
       {% if params.folder %}<input type="hidden" name="folder" value="{{ params.folder }}">{% endif %}
       {% if params.year %}<input type="hidden" name="year" value="{{ params.year }}">{% endif %}
-      <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search, or ask a question…' %}" autocomplete="off">
-      <button class="btn" type="submit">{% translate "Search" %}</button>
-      {% if ai_enabled %}<button class="btn primary" type="submit" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
+      <textarea name="q" rows="2" id="doc-q" placeholder="{% translate 'Words to find, or a question for Claude…' %}" autocomplete="off">{{ q }}</textarea>
+      <div class="docs3-search-actions">
+        <button class="btn" type="submit" id="doc-search">{% translate "Search" %}</button>
+        {% if ai_enabled %}<button class="btn primary" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
+        <span class="muted small">{% translate "Enter: search · Ctrl+Enter: ask Claude · Shift+Enter: new line" %}</span>
+      </div>
     </form>
     {% if question %}{% include "app/_document_answer.html" %}{% endif %}
     <p class="muted small">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %}{% if ai_enabled %} · {% translate "tick documents to ask Claude about those only" %}{% endif %}</p>

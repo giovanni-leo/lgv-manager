@@ -249,7 +249,7 @@ tr.strong td { font-weight: 600; font-style: italic; }
 .rounds-table tfoot td { border-top: 2px solid var(--line); padding-top: .4rem; }
 .rounds-table .pos { color: var(--ok); }
 /* Documents: tags | list | preview, as in Paperbrain */
-.docs3 { display: grid; grid-template-columns: var(--docs3-cols, 210px 6px 400px 6px minmax(0, 1fr)); gap: .35rem;
+.docs3 { display: grid; grid-template-columns: var(--docs3-cols, 210px 6px 460px 6px minmax(0, 1fr)); gap: .35rem;
   height: calc(100vh - 56px); min-height: 520px; }
 .docs3 > * { overflow: auto; min-height: 0; }
 .docs3-tags .docs3-company select { width: 100%; margin-bottom: .6rem; }
@@ -259,8 +259,11 @@ tr.strong td { font-weight: 600; font-style: italic; }
 .tag-list a:hover { background: var(--bg); }
 .tag-list a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .tag-list .count { color: var(--muted); font-size: .8rem; }
-.docs3-search { display: flex; gap: .4rem; position: sticky; top: 0; background: var(--bg); padding-bottom: .4rem; z-index: 1; }
-.docs3-search input[type=search] { flex: 1; min-width: 0; }
+.docs3-search { display: flex; flex-direction: column; gap: .4rem; position: sticky; top: 0; background: var(--bg);
+  padding-bottom: .5rem; z-index: 1; }
+.docs3-search textarea { width: 100%; resize: vertical; min-height: 3.2rem; font-size: .95rem; line-height: 1.4; }
+.docs3-search-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.docs3-search-actions .small { margin-left: auto; }
 .docs3-list .doc-results { list-style: none; padding: 0; margin: 0; }
 .docs3-list .doc-results li { display: flex; gap: .5rem; align-items: flex-start; padding: .45rem .5rem;
   border-bottom: 1px solid var(--line); border-radius: 6px; }
