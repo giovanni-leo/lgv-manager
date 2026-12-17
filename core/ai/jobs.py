@@ -475,14 +475,16 @@ QUESTION_MAX_CHARS = 30_000          # per document
 QUESTION_MAX_FILES = 8               # documents chosen one by one are sent as files
 
 
-def queue_document_question(question, user, company=None, category="", document_ids=()):
+def queue_document_question(question, user, company=None, category="", document_ids=(), folder="", year=""):
+    """A question on the documents listed on the page (company, tag, folder, year), or on the ticked ones."""
     return AiJob.objects.create(kind=AiJob.Kind.DOCUMENT_QUESTION, company=company, requested_by=user,
                                 params={"question": question[:2000], "category": category or "",
+                                        "folder": str(folder or ""), "year": str(year or ""),
                                         "documents": [int(i) for i in document_ids][:50]})
 
 
 def run_document_question(job):
-    from django.contrib.postgres.search import SearchQuery, SearchRank
+    from django.contrib.postgres.search import SearchRank
 
     from core.models import Document
 
@@ -493,6 +495,11 @@ def run_document_question(job):
         base = base.filter(company_id=job.company_id)
     if job.params.get("category"):
         base = base.filter(category=job.params["category"])
+    if str(job.params.get("folder", "")).isdigit():
+        base = base.filter(folder_id=int(job.params["folder"]))
+    if str(job.params.get("year", "")).isdigit():
+        base = base.filter(document_date__year=int(job.params["year"]))
+    scoped = bool(job.company_id or job.params.get("category") or job.params.get("folder") or job.params.get("year"))
     files, texts = [], []
     if chosen:
         docs = list(Document.objects.filter(pk__in=chosen))
@@ -505,14 +512,15 @@ def run_document_question(job):
     else:
         terms, usage = claude.plan_document_search(question)
         _record_usage(job, usage)
+        from core.services.search import any_terms_query
+
         candidates = []
-        if terms:
-            query = SearchQuery(" OR ".join(f'"{t}"' for t in terms if t.strip()), config="simple",
-                                search_type="websearch")
+        query = any_terms_query(terms)
+        if query is not None:
             candidates = list(base.filter(search=query).annotate(rank=SearchRank("search", query))
                               .order_by("-rank")[:60])
         seen = {d.pk for d in candidates}
-        if job.company_id or job.params.get("category"):   # a small scope: the other documents may hold it too
+        if scoped:                                          # a small scope: the other documents may hold it too
             candidates += [d for d in base.exclude(pk__in=seen).order_by("-document_date", "-uploaded_at")[:100]]
         used, read = 0, []
         for d in candidates:

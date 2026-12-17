@@ -177,10 +177,20 @@ class DocumentTests(TestCase):
     def test_full_text_search_vector(self):
         co = f.company()
         doc = Document.objects.create(company=co, title="Term sheet Serie A", file=self.upload())
-        Document.objects.filter(pk=doc.pk).update(extracted_text="Liquidation preference 1x non participating")
-        self.assertEqual(Document.objects.filter(search=SearchQuery("preference", config="simple")).count(), 1)
-        self.assertEqual(Document.objects.filter(search=SearchQuery("serie", config="simple")).count(), 1)
-        self.assertEqual(Document.objects.filter(search=SearchQuery("dividend", config="simple")).count(), 0)
+        Document.objects.filter(pk=doc.pk).update(extracted_text="Liquidation preferences 1x non participating. "
+                                                                  "Società con sede a Ginevra, contratto 2024-117")
+        from core.services.search import prefix_query
+
+        def found(q):
+            return Document.objects.filter(search=prefix_query(q)).count()
+
+        self.assertEqual(found("preference"), 1)               # word variants (stem)
+        self.assertEqual(found("liquid"), 1)                   # beginning of a word
+        self.assertEqual(found("societa"), 1)                  # accents ignored
+        self.assertEqual(found("Serie A"), 1)                  # the title
+        self.assertEqual(found("117"), 1)                      # "2024-117" split into words
+        self.assertEqual(found("dividend"), 0)
+        self.assertEqual(found("preference dividend"), 0)      # every word must be there
 
 
 class AuditLogTests(TestCase):

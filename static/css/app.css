@@ -249,7 +249,7 @@ tr.strong td { font-weight: 600; font-style: italic; }
 .rounds-table tfoot td { border-top: 2px solid var(--line); padding-top: .4rem; }
 .rounds-table .pos { color: var(--ok); }
 /* Documents: tags | list | preview, as in Paperbrain */
-.docs3 { display: grid; grid-template-columns: var(--docs3-cols, 210px 6px 460px 6px minmax(0, 1fr)); gap: .35rem;
+.docs3 { display: grid; grid-template-columns: var(--docs3-cols, 210px 9px 460px 9px minmax(0, 1fr)); gap: 0;
   height: calc(100vh - 56px); min-height: 520px; }
 .docs3 > * { overflow: auto; min-height: 0; }
 .docs3-tags .docs3-company select { width: 100%; margin-bottom: .6rem; }
@@ -352,10 +352,15 @@ dl.pairs dd small { display: block; font-weight: 400; color: var(--muted); font-
 .add-menu-list a { padding: .45rem .7rem; border-radius: 6px; color: var(--fg); text-decoration: none; }
 .add-menu-list a:hover { background: var(--bg); }
 .add-menu-list a small { display: block; color: var(--muted); font-size: .78rem; }
-.col-resizer { cursor: col-resize; border-radius: 3px; background: transparent; touch-action: none; }
-.col-resizer:hover, .docs3.resizing .col-resizer { background: var(--accent-soft); }
-.docs3.resizing { user-select: none; }
-.docs3.resizing iframe { pointer-events: none; }
+/* Column borders as in Paperbrain: a thin line, green and thicker when you take it */
+.col-resizer { position: relative; cursor: col-resize; touch-action: none; outline: none; }
+.col-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--line); }
+.col-resizer:hover::after, .col-resizer:focus-visible::after, body.resizing-columns .col-resizer::after {
+  left: 3px; width: 3px; background: var(--accent); }
+body.resizing-columns { cursor: col-resize; user-select: none; }
+body.resizing-columns iframe { pointer-events: none; }
+.docs3-tags { padding-right: .6rem; }
+.docs3-list { padding: 0 .6rem; }
 @media (max-width: 900px) { .col-resizer { display: none; } }
 .docs li.doc-row { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
 .docs li.doc-row > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -203,16 +203,16 @@ Tips: one company per email, its name in the subject, documents as PDF, Word (.d
 
 ## 9. Documents
 
-The **Documents** page is made for browsing, in three columns. You can drag the thin bars between the columns to change their width; double-click a bar to reset it.
+The **Documents** page is made for browsing, in three columns separated by thin lines. Drag a line to change the width of a column (or select it and use the arrow keys); double-click it to go back to the usual widths. The widths are remembered on each computer.
 
 - **Left:** choose a company (or all), then a **tag**: investor reports, cap tables, agreements, board material, financial statements, charter… When a company is chosen, its **folders** appear below (e.g. *Series B*, with all the papers of that round). **Upload** and **New folder** are at the bottom.
-- **Middle:** the documents, newest first. Click one to read it.
+- **Middle:** the documents, newest first. Click one to read it. Tick documents to work on those only.
 - **Right:** the document itself: PDFs page by page; Word, Excel and PowerPoint through a PDF copy made by the server (a few seconds the first time); images as they are. **Original** downloads the file.
 
-Above the list:
+Above the list, a box for your words or your question, and two buttons (Enter only starts a new line, so nothing starts by mistake). Both work on **the documents listed below** (the company, tag and folder chosen on the left), or **only on the ticked ones** if at least one is ticked; the line next to the buttons says which.
 
-- **Search** finds words inside the documents, in titles and file names. Scanned images are found only by title.
-- **Ask Claude** answers a question in plain words, e.g. *"What liquidation preference do the Series B shares have?"*, from the documents of the chosen company and tag, or only from the ones you **tick**. The answer cites its documents; click one to open it.
+- **Search** finds the documents containing all your words, in their text, title or file name. It works as in Paperbrain: accents are ignored (*societa* finds *società*), words are matched by their root (*preference* finds *preferences* and *preferred*) and as the beginning of a word (*liquid* finds *liquidation*). The best matches come first, with the words highlighted. Scanned images have no text: they are found by title and file name only.
+- **Ask Claude** answers a question in plain words, e.g. *"What liquidation preference do the Series B shares have?"*. Claude reads the ticked documents (as files, so that tables stay readable), or looks among those listed for the ones that matter, and answers citing them; click one to open it. The answer appears in a minute or so.
 
 ## 10. What Claude does
 

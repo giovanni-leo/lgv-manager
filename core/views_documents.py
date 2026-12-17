@@ -3,7 +3,7 @@ and questions to Claude above them), the selected document readable on the right
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.contrib.postgres.search import SearchHeadline, SearchQuery, SearchRank
+from django.contrib.postgres.search import SearchHeadline, SearchRank
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpResponse
@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 
 from .funds import active_fund  # noqa: F401
 from .models import AiJob, Company, Document, DocumentFolder
-from .services import office
+from .services import office, search
 
 PAGE_SIZE = 60
 OPEN, CLOSE = "\x02", "\x03"
@@ -28,8 +28,13 @@ def _snippet(text):
     return mark_safe(escape(text or "").replace(OPEN, "<mark>").replace(CLOSE, "</mark>"))
 
 
+def _ticked(g):
+    return [int(i) for i in g.getlist("doc_ids") if str(i).isdigit()]
+
+
 def _filtered(g):
-    q = (g.get("q") or "").strip()[:200]
+    """The documents listed (company, tag, folder, year), narrowed to the ticked ones if any, then searched."""
+    q = (g.get("q") or "").strip()[:500]
     base = Document.objects.all()
     if g.get("company", "").isdigit():
         base = base.filter(company_id=int(g["company"]))
@@ -40,12 +45,17 @@ def _filtered(g):
         qs = qs.filter(folder_id=int(g["folder"]))
     if g.get("year", "").isdigit():
         qs = qs.filter(document_date__year=int(g["year"]))
-    if q:
-        query = SearchQuery(q, config="simple", search_type="websearch")
+    ticked = _ticked(g)
+    if q and ticked:
+        qs = qs.filter(pk__in=ticked)               # search only the ticked documents
+    query = search.prefix_query(q) if q else None
+    if q and query is None:
+        qs = qs.filter(Q(title__icontains=q) | Q(original_filename__icontains=q))
+    elif query is not None:
         qs = qs.filter(Q(search=query) | Q(title__icontains=q) | Q(original_filename__icontains=q))
         qs = qs.annotate(
             rank=SearchRank("search", query),
-            headline=SearchHeadline("extracted_text", query, config="simple", start_sel=OPEN, stop_sel=CLOSE,
+            headline=SearchHeadline("extracted_text", query, config=search.CONFIG, start_sel=OPEN, stop_sel=CLOSE,
                                     max_words=28, min_words=12, max_fragments=2, fragment_delimiter=" … "),
         ).order_by("-rank", "-document_date", "-uploaded_at")
     else:
@@ -84,7 +94,7 @@ def documents(request):
                                     requested_by=request.user).first() if g.get("ask", "").isdigit() else None
     years = sorted({d.year for d in base.exclude(document_date=None).dates("document_date", "year")}, reverse=True)
     return render(request, "app/documents.html", {
-        "page": page, "q": q, "total": page.paginator.count, "params": params, "tags": tags, "folders": folders,
+        "page": page, "q": q, "total": page.paginator.count, "ticked": set(_ticked(g)), "params": params, "tags": tags, "folders": folders,
         "company": company, "years": years, "selected_doc": selected,
         "preview": _preview_context(selected) if selected else None, "question": _question_context(question),
         "companies": Company.objects.filter(documents__isnull=False).distinct().order_by("name"),
@@ -153,6 +163,7 @@ def document_ask(request):
 
     question = (request.POST.get("q") or "").strip()
     params = {k: request.POST.get(k, "") for k in ("company", "category", "folder", "year")}
+    ticked_ids = request.POST.getlist("doc_ids")
     back = reverse("documents") + _link(params, q=question)
     if not settings.AI_ENABLED:
         messages.error(request, "Claude is not configured: add ANTHROPIC_API_KEY to the .env file.")
@@ -163,9 +174,10 @@ def document_ask(request):
     company = Company.objects.filter(pk=params["company"]).first() if params["company"].isdigit() else None
     chosen = [int(i) for i in request.POST.getlist("doc_ids") if i.isdigit()]
     chosen = list(Document.objects.filter(pk__in=chosen).values_list("pk", flat=True))
-    job = jobs.queue_document_question(question, request.user, company=company,
-                                       category=params["category"] if not chosen else "", document_ids=chosen)
-    return redirect(reverse("documents") + _link(params, q=question, ask=job.pk))
+    scope = {} if chosen else {k: params[k] for k in ("category", "folder", "year") if params[k]}
+    job = jobs.queue_document_question(question, request.user, company=company, document_ids=chosen, **scope)
+    back = reverse("documents") + _link(params, q=question, ask=job.pk)
+    return redirect(back + "".join(f"&doc_ids={i}" for i in ticked_ids if i.isdigit()))
 
 
 @permission_required("core.view_document", raise_exception=True)

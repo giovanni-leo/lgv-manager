@@ -1,46 +1,5 @@
 {% extends "base.html" %}{% load i18n vc %}
-{% block title %}{% translate "Documents" %} · {{ SITE_NAME }}<script>
-(function () {
-  // Enter searches, Ctrl/Cmd+Enter asks Claude, Shift+Enter starts a new line.
-  const q = document.getElementById("doc-q");
-  if (q) q.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || e.shiftKey) return;
-    e.preventDefault();
-    const ask = document.getElementById("doc-ask");
-    ((e.ctrlKey || e.metaKey) && ask ? ask : document.getElementById("doc-search")).click();
-  });
-})();
-(function () {
-  // Column widths: drag the thin bars between the columns; the widths are remembered on this device.
-  const grid = document.getElementById("docs3");
-  const KEY = "docs3-columns", MIN = [140, 220];
-  let widths = [210, 460];
-  try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(saved)) widths = saved; } catch (e) {}
-  const apply = () => grid.style.setProperty("--docs3-cols", `${widths[0]}px 6px ${widths[1]}px 6px minmax(0, 1fr)`);
-  apply();
-  grid.querySelectorAll(".col-resizer").forEach((bar) => {
-    bar.addEventListener("pointerdown", (e) => {
-      const i = Number(bar.dataset.col) - 1, start = e.clientX, from = widths[i];
-      bar.setPointerCapture(e.pointerId);
-      grid.classList.add("resizing");
-      const move = (ev) => {
-        const max = grid.clientWidth - (i === 0 ? widths[1] : widths[0]) - 320;
-        widths[i] = Math.max(MIN[i], Math.min(max, from + ev.clientX - start));
-        apply();
-      };
-      const stop = () => {
-        bar.removeEventListener("pointermove", move);
-        grid.classList.remove("resizing");
-        try { localStorage.setItem(KEY, JSON.stringify(widths)); } catch (e) {}
-      };
-      bar.addEventListener("pointermove", move);
-      bar.addEventListener("pointerup", stop, {once: true});
-    });
-    bar.addEventListener("dblclick", () => { widths = [210, 460]; apply(); try { localStorage.removeItem(KEY); } catch (e) {} });
-  });
-})();
-</script>
-{% endblock %}
+{% block title %}{% translate "Documents" %} · {{ SITE_NAME }}{% endblock %}
 {% block main_class %}full{% endblock %}
 {% block content %}
 <div class="docs3" id="docs3">
@@ -60,7 +19,7 @@
       {% if company %}<a class="btn small subtle" href="{% admin_add 'documentfolder' company=company.pk %}">{% translate "New folder" %}</a>{% endif %}</p>{% endif %}
   </aside>
 
-  <div class="col-resizer" data-col="1" title="{% translate 'Drag to resize' %}" role="separator" aria-orientation="vertical"></div>
+  <div class="col-resizer" data-col="1" tabindex="0" title="{% translate 'Drag to resize, double-click to reset' %}" role="separator" aria-orientation="vertical" aria-label="{% translate 'Width of the tag column' %}"></div>
   <section class="docs3-list">
     <form method="get" action="{% url 'documents' %}" class="docs3-search" id="doc-form">
       {% csrf_token %}
@@ -72,15 +31,15 @@
       <div class="docs3-search-actions">
         <button class="btn" type="submit" id="doc-search">{% translate "Search" %}</button>
         {% if ai_enabled %}<button class="btn primary" type="submit" id="doc-ask" formmethod="post" formaction="{% url 'document_ask' %}" title="{% translate 'Claude reads the documents of this company and tag (or the ones you tick) and answers, citing them' %}">✨ {% translate "Ask Claude" %}</button>{% endif %}
-        <span class="muted small">{% translate "Enter: search · Ctrl+Enter: ask Claude · Shift+Enter: new line" %}</span>
+        <span class="muted small" id="doc-scope" data-total="{{ total }}"></span>
       </div>
     </form>
     {% if question %}{% include "app/_document_answer.html" %}{% endif %}
-    <p class="muted small">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %}{% if ai_enabled %} · {% translate "tick documents to ask Claude about those only" %}{% endif %}</p>
+    <p class="muted small">{% blocktranslate count n=total %}{{ n }} document{% plural %}{{ n }} documents{% endblocktranslate %} · {% translate "tick documents to search or ask Claude about those only" %}</p>
     <ul class="doc-results">
       {% for d in page %}
       <li class="{% if selected_doc and selected_doc.pk == d.pk %}on{% endif %}">
-        {% if ai_enabled %}<input type="checkbox" name="doc_ids" value="{{ d.pk }}" form="doc-form" aria-label="{% translate 'Select' %}">{% endif %}
+        <input type="checkbox" name="doc_ids" value="{{ d.pk }}" form="doc-form" aria-label="{% translate 'Select' %}"{% if d.pk in ticked %} checked{% endif %}>
         <a class="doc-open" href="{{ d.url }}" hx-get="{% url 'document_view' d.pk %}" hx-target="#doc-preview" hx-push-url="{{ d.url }}"
            onclick="document.querySelectorAll('.doc-results li.on').forEach(e=>e.classList.remove('on'));this.closest('li').classList.add('on')">
           <strong>{{ d.title }}</strong>
@@ -98,9 +57,61 @@
     </p>{% endif %}
   </section>
 
-  <div class="col-resizer" data-col="2" title="{% translate 'Drag to resize' %}" role="separator" aria-orientation="vertical"></div>
+  <div class="col-resizer" data-col="2" tabindex="0" title="{% translate 'Drag to resize, double-click to reset' %}" role="separator" aria-orientation="vertical" aria-label="{% translate 'Width of the document list' %}"></div>
   <section class="docs3-preview" id="doc-preview">
     {% if preview %}{% include "app/_document_preview.html" %}{% else %}<p class="muted docs3-empty">{% translate "Choose a document to read it here." %}</p>{% endif %}
   </section>
 </div>
+<script>
+(function () {
+  // Which documents the search and Claude look at: the ticked ones, or all those listed.
+  const scope = document.getElementById("doc-scope");
+  const show = () => {
+    if (!scope) return;
+    const n = document.querySelectorAll('input[name="doc_ids"]:checked').length;
+    const total = Number(scope.dataset.total || 0);
+    scope.textContent = n ? `In the ${n} ticked document${n > 1 ? "s" : ""}` : `In the ${total} document${total === 1 ? "" : "s"} listed`;
+  };
+  document.addEventListener("change", (e) => { if (e.target.name === "doc_ids") show(); });
+  show();
+})();
+(function () {
+  // Column widths: drag the thin bars between the columns; the widths are remembered on this device.
+  const grid = document.getElementById("docs3");
+  const KEY = "docs3-columns", MIN = [160, 220], DEFAULT = [210, 460], PREVIEW_MIN = 320;
+  let widths = DEFAULT.slice();
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(saved)) widths = saved; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(widths)); } catch (e) {} };
+  const max = (i) => i === 0 ? 520 : grid.clientWidth - widths[0] - PREVIEW_MIN;
+  const set = (i, w) => { widths[i] = Math.max(MIN[i], Math.min(max(i), w)); apply(); };
+  const apply = () => grid.style.setProperty("--docs3-cols", `${widths[0]}px 9px ${widths[1]}px 9px minmax(0, 1fr)`);
+  apply();
+  grid.querySelectorAll(".col-resizer").forEach((bar) => {
+    const i = Number(bar.dataset.col) - 1;
+    bar.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const start = e.clientX, from = widths[i];
+      bar.setPointerCapture(e.pointerId);
+      document.body.classList.add("resizing-columns");
+      const move = (ev) => set(i, from + ev.clientX - start);
+      const stop = () => {
+        bar.removeEventListener("pointermove", move);
+        document.body.classList.remove("resizing-columns");
+        save();
+      };
+      bar.addEventListener("pointermove", move);
+      bar.addEventListener("pointerup", stop, {once: true});
+      bar.addEventListener("pointercancel", stop, {once: true});
+    });
+    bar.addEventListener("keydown", (e) => {               // arrows move the border, Shift for bigger steps
+      const step = e.shiftKey ? 64 : 16;
+      if (e.key === "ArrowLeft") set(i, widths[i] - step); else if (e.key === "ArrowRight") set(i, widths[i] + step);
+      else return;
+      e.preventDefault(); save();
+    });
+    bar.addEventListener("dblclick", () => { widths = DEFAULT.slice(); apply(); try { localStorage.removeItem(KEY); } catch (e) {} });
+  });
+})();
+</script>
 {% endblock %}

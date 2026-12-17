@@ -284,3 +284,26 @@ class PreviewStateTests(DocumentsPageTests):
         Document.objects.filter(pk=self.charter.pk).update(preview_failed=True)
         self.assertContains(self.client.get(f"/documents/{self.charter.pk}/view/"), "could not be converted")
         self.assertEqual(office.pending(), [])
+
+
+class SearchScopeTests(DocumentsPageTests):
+    def test_search_only_in_the_ticked_documents(self):
+        page = self.client.get("/documents/", {"q": "dividend agreement"})
+        self.assertEqual([d.title for d in page.context["page"]], [])            # every word must be in one document
+        titles = lambda **p: sorted(d.title for d in self.client.get("/documents/", p).context["page"])
+        self.assertEqual(titles(q="purchas"), ["Stock purchase agreement"])
+        self.assertEqual(titles(q="report", doc_ids=[self.spa.pk]), [])          # only the ticked one is searched
+        self.assertEqual(titles(q="report"), ["Q1 report"])
+        page = self.client.get("/documents/", {"doc_ids": [self.spa.pk]})
+        self.assertContains(page, f'value="{self.spa.pk}" form="doc-form" aria-label="Select" checked')   # stays ticked
+
+    def test_claude_gets_the_listed_folder_too(self):
+        from django.test import override_settings
+
+        from core.models import AiJob
+
+        with override_settings(AI_ENABLED=True):
+            self.client.post("/documents/ask/", {"q": "What preference?", "company": self.field.pk,
+                                                 "folder": self.folder.pk})
+        job = AiJob.objects.get(kind="document_question")
+        self.assertEqual((job.company, job.params["folder"]), (self.field, str(self.folder.pk)))

@@ -11,6 +11,7 @@ from django.db import models
 
 from core.scoping import FundScopedManager
 from django.db.models import Q, Value
+from django.db.models import Func
 from django.db.models.functions import Coalesce, Concat, Now
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -104,11 +105,18 @@ class Document(models.Model):
     preview_failed = models.BooleanField(_("PDF copy failed"), default=False, db_default=False, editable=False)
     uploaded_at = models.DateTimeField(_("uploaded at"), default=timezone.now, db_default=Now(), editable=False)
     extracted_text = models.TextField(_("extracted text"), null=True, blank=True, editable=False)
+    # Title, file name and text; punctuation becomes spaces so "2024-117" or "4521/B" index as separate words.
     search = models.GeneratedField(
         expression=SearchVector(
-            Concat(Coalesce("title", Value("", output_field=models.TextField())), Value(" ", output_field=models.TextField()), Coalesce("extracted_text", Value("", output_field=models.TextField())),
-                   output_field=models.TextField()),
-            config="simple",
+            Func(Concat(Coalesce("title", Value("", output_field=models.TextField())),
+                        Value(" ", output_field=models.TextField()),
+                        Coalesce("original_filename", Value("", output_field=models.TextField())),
+                        Value(" ", output_field=models.TextField()),
+                        Coalesce("extracted_text", Value("", output_field=models.TextField())),
+                        output_field=models.TextField()),
+                 Value("[[:punct:]]"), Value(" "), Value("g"), function="regexp_replace",
+                 output_field=models.TextField()),
+            config="vc_search",
         ),
         output_field=SearchVectorField(),
         db_persist=True,
