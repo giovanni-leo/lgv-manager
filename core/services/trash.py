@@ -46,7 +46,7 @@ def purge(doc):
     for f in (doc.file, doc.preview):
         if f:
             f.delete(save=False)
-    for suffix in (".jpg", ".none"):
+    for suffix in (".jpg", ".none", "-zip.jpg", "-zip.none", "-audio.jpg", "-audio.none", "-video.jpg", "-video.none"):
         path = f"thumbs/{doc.pk}-{(doc.sha256 or '')[:12]}{suffix}"
         if default_storage.exists(path):
             default_storage.delete(path)

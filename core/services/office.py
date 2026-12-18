@@ -20,7 +20,8 @@ class ConversionError(Exception):
 
 
 def kind(document):
-    """How the document is shown: pdf, office (through a PDF copy), image, text or none."""
+    """How the document is shown: pdf, office (through a PDF copy), image, zip (its list of files), audio, video,
+    text or none."""
     suffix = PurePath(document.original_filename or document.file.name).suffix.lower()
     mime = (document.mime_type or "").lower()
     if mime == "application/pdf" or suffix == ".pdf":
@@ -29,6 +30,13 @@ def kind(document):
         return "office"
     if mime.startswith("image/") or suffix in IMAGE_EXTENSIONS:
         return "image"
+    from . import media, zipview
+
+    if zipview.is_zip(mime, document.original_filename):
+        return "zip"
+    media_kind = media.kind(mime, document.original_filename)
+    if media_kind:
+        return media_kind
     if document.extracted_text:
         return "text"
     return "none"

@@ -75,12 +75,17 @@ def extract_text(data, filename="", mime_type=None, compact=True):
 
     ``compact`` puts it on one line (what search needs); otherwise lines and table rows are kept for reading.
     """
-    if not data or len(data) > MAX_BYTES:
-        return None
     suffix = PurePath(filename or "").suffix.lower()
     mime = (mime_type or "").lower()
+    from .zipview import is_zip, searchable_text
+
+    zipped = is_zip(mime, filename)
+    if not data or (len(data) > MAX_BYTES and not zipped):     # a zip: only its index and small files are read
+        return None
     try:
-        if suffix == ".pdf" or mime == "application/pdf":
+        if zipped:
+            text = searchable_text(data)
+        elif suffix == ".pdf" or mime == "application/pdf":
             text = _pdf(data)
         elif suffix == ".docx" or "wordprocessingml" in mime:
             text = _docx(data)

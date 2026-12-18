@@ -57,17 +57,26 @@ def thumbnail(doc):
     """The storage path of the document's thumbnail, made if needed; None if it has none."""
     import shutil
 
-    if not shutil.which("pdftoppm"):
-        return None                            # poppler not installed: icons only, try again later
-    path, none = _key(doc, ".jpg"), _key(doc, ".none")
+    from . import media, zipview
+
+    how = office.kind(doc)
+    # Zips, audio and video got no thumbnail before they could be drawn: their own names, so the old "none" is not reused.
+    tag = f"-{how}" if how in ("zip", "audio", "video") else ""
+    path, none = _key(doc, f"{tag}.jpg"), _key(doc, f"{tag}.none")
     if default_storage.exists(path):
         return path
     if default_storage.exists(none):
         return None
-    how = office.kind(doc)
+    if how in ("pdf", "office") and not shutil.which("pdftoppm") or how in ("audio", "video") and not media.available():
+        return None                            # the tool is not installed: an icon for now, try again later
     data = None
     try:
-        if how == "pdf":
+        if how == "zip":
+            with doc.file.open("rb") as fh:
+                data = zipview.draw_thumbnail(fh)
+        elif how in ("audio", "video"):
+            data = media.thumbnail(doc.file.path, how)
+        elif how == "pdf":
             data = _from_file(doc.file)
         elif how == "office":
             if not doc.preview:

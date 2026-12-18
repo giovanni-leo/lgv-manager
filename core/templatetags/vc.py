@@ -147,6 +147,13 @@ def doc_icon(doc):
     """An icon for the kind of file, shown when there is no thumbnail."""
     name = (doc.original_filename or "").lower()
     mime = (doc.mime_type or "").lower()
+    from core.services import media, zipview
+
+    if zipview.is_zip(mime, name):
+        return "🗜️"
+    media_kind = media.kind(mime, name)
+    if media_kind:
+        return "🎬" if media_kind == "video" else "🎵"
     if mime.startswith("image/"):
         return "🖼️"
     if mime == "application/pdf" or name.endswith(".pdf"):
@@ -158,3 +165,19 @@ def doc_icon(doc):
     if name.endswith((".doc", ".docx", ".odt", ".rtf")):
         return "📝"
     return "📃"
+
+
+@register.filter
+def file_icon(name):
+    """An icon for a file inside a zip, from its extension."""
+    import re
+
+    ext = (name or "").lower().rsplit(".", 1)[-1] if "." in (name or "") else ""
+    for pattern, icon in [(r"jpe?g|png|gif|webp|bmp|heic|tiff?|svg", "🖼️"), (r"pdf", "📄"),
+                          (r"docx?|odt|rtf|pages", "📝"), (r"xlsx?|xlsm|ods|csv|numbers", "📊"),
+                          (r"pptx?|odp|key", "📽️"), (r"txt|md|log", "📃"), (r"zip|rar|7z|gz|tar", "🗜️"),
+                          (r"eml|msg", "✉️"), (r"mp4|m4v|mov|webm|mkv|avi|wmv|3gp|mpe?g", "🎬"),
+                          (r"mp3|m4a|aac|wav|ogg|opus|flac|wma|aiff?", "🎵")]:
+        if re.fullmatch(pattern, ext):
+            return icon
+    return "📎"

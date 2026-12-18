@@ -79,6 +79,53 @@
   {% if preview.kind == "office" and not d.preview %}<p class="muted small">{% translate "Word, Excel and PowerPoint files are shown through a PDF copy, made the first time (a few seconds)." %}</p>{% endif %}
 {% elif preview.kind == "image" %}
   <img class="docs3-image" src="{{ d.file.url }}" alt="{{ d.title }}">
+{% elif preview.kind == "zip" %}
+  {% if preview.zip_error %}<p class="notice">{% translate "This zip is damaged or cannot be read: download it to try to open it." %}</p>
+  {% else %}
+  <div class="zip-contents" id="zip-{{ d.pk }}">
+    <p class="muted small zip-summary">{% if not preview.zip.total %}{% translate "The zip is empty." %}{% else %}{% blocktranslate count n=preview.zip.total %}{{ n }} file in the zip{% plural %}{{ n }} files in the zip{% endblocktranslate %} · {% translate "click to open one (PDFs and images open here, the rest is downloaded)" %}{% endif %}
+      {% if preview.zip.files|length < preview.zip.total %}({% blocktranslate with n=preview.zip.files|length %}the first {{ n }} shown{% endblocktranslate %}){% endif %}</p>
+    <div class="zip-list">
+      {% for e in preview.zip.files %}
+      {% if e.encrypted %}<span class="zip-row locked" title="{{ e.name }} ({% translate 'protected by a password: download the zip and open it on your computer' %})">
+      {% else %}<a class="zip-row" href="{% url 'document_zip_entry' d.pk e.index %}" title="{{ e.name }}"{% if e.shown %} data-show="{% if e.base|lower|slice:'-4:' == '.pdf' %}pdf{% else %}image{% endif %}"{% else %} download="{{ e.base }}"{% endif %}>{% endif %}
+        <span class="doc-row-icon">{% if e.encrypted %}🔒{% else %}{{ e.base|file_icon }}{% endif %}</span>
+        <span class="doc-main"><span class="doc-title">{{ e.base }}</span>{% if e.folder %}<span class="muted small">📁 {{ e.folder }}</span>{% endif %}</span>
+        <span class="doc-side muted small"><span>{{ e.date|date:"Y-m-d" }}</span><span>{{ e.size|filesizeformat }}</span></span>
+      {% if e.encrypted %}</span>{% else %}</a>{% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  <div class="zip-view" id="zip-view-{{ d.pk }}" hidden>
+    <p class="zip-view-bar"><button type="button" class="link-button small zip-back">← {% translate "Contents of the zip" %}</button> <strong class="zip-view-name"></strong>
+      <a class="small zip-view-open" target="_blank" rel="noopener">↗ {% translate "Full screen" %}</a></p>
+  </div>
+  <script>(function () {             // PDFs and images inside the zip open here; Back returns to the list
+    const list = document.getElementById("zip-{{ d.pk }}"), view = document.getElementById("zip-view-{{ d.pk }}");
+    list.addEventListener("click", (e) => {
+      const a = e.target.closest("a[data-show]");
+      if (!a) return;
+      e.preventDefault();
+      view.querySelectorAll("iframe, img").forEach((x) => x.remove());
+      const el = a.dataset.show === "pdf" ? Object.assign(document.createElement("iframe"), {src: a.href + "#view=FitH", className: "docs3-frame"})
+                                          : Object.assign(document.createElement("img"), {src: a.href, className: "docs3-image"});
+      el.title = a.title;
+      view.append(el);
+      view.querySelector(".zip-view-name").textContent = a.querySelector(".doc-title").textContent;
+      view.querySelector(".zip-view-open").href = a.href;
+      list.hidden = true; view.hidden = false;
+    });
+    view.querySelector(".zip-back").addEventListener("click", () => { view.hidden = true; list.hidden = false;
+      view.querySelectorAll("iframe, img").forEach((x) => x.remove()); });
+  })();</script>
+  {% endif %}
+{% elif preview.kind == "video" %}
+  <video class="media-video" src="{{ preview.media_url }}" controls playsinline preload="metadata"
+         onerror="this.replaceWith(Object.assign(document.createElement('p'), {className: 'notice', textContent: '{% translate "The browser cannot play this video (it happens with AVI, WMV and some MKV files): use Download to open it with another program." %}'}))"></video>
+{% elif preview.kind == "audio" %}
+  <div class="media-audio"><div class="media-audio-icon" aria-hidden="true">♪</div><div class="media-audio-title">{{ d.title }}</div>
+    <audio src="{{ preview.media_url }}" controls preload="metadata"
+           onerror="this.replaceWith(Object.assign(document.createElement('p'), {className: 'notice', textContent: '{% translate "The browser cannot play this audio file: use Download to open it with another program." %}'}))"></audio></div>
 {% elif preview.kind == "text" %}
   <pre class="docs3-text">{{ d.extracted_text|truncatechars:60000 }}</pre>
 {% else %}

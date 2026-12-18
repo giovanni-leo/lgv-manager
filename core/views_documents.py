@@ -149,6 +149,17 @@ def _preview_context(doc):
     context = {"doc": doc, "kind": how, "pdf_url": reverse("document_pdf", args=[doc.pk])
                if how in ("pdf", "office") else None,
                "failed": how == "office" and doc.preview_failed and not doc.preview}
+    if how == "zip":
+        import zipfile
+
+        from .services import zipview
+
+        try:
+            context["zip"] = zipview.entries(doc.file.path)
+        except (zipfile.BadZipFile, OSError):
+            context["zip_error"] = True
+    elif how in ("audio", "video"):
+        context["media_url"] = reverse("document_media", args=[doc.pk])
     companies = Company.objects.exclude(status="archived").order_by("name")
     if doc.deleted_at:
         from datetime import timedelta
@@ -296,6 +307,101 @@ def documents_purge(request):
     return redirect(reverse("documents") + "?trash=1")
 
 
+RANGE = __import__("re").compile(r"^bytes=(\d*)-(\d*)$")
+
+
+@permission_required("core.view_document", raise_exception=True)
+def document_media(request, pk):
+    """An audio or video file for the browser's own player, in pieces (HTTP Range): playback starts at once and
+    the player can jump anywhere without downloading the whole file."""
+    import os
+
+    from django.http import StreamingHttpResponse
+
+    from .services import media
+
+    doc = get_object_or_404(Document.with_trash, pk=pk)
+    if not media.kind(doc.mime_type, doc.original_filename):
+        raise Http404
+    path = doc.file.path
+    size = os.path.getsize(path)
+    start, end, status = 0, size - 1, 200
+    match = RANGE.match(request.headers.get("Range", "").strip())
+    if match and (match.group(1) or match.group(2)):
+        if match.group(1):
+            start = int(match.group(1))
+            end = min(int(match.group(2)), size - 1) if match.group(2) else size - 1
+        else:                                          # "bytes=-500": the last 500 bytes
+            start = max(0, size - int(match.group(2)))
+        if start > end or start >= size:
+            response = HttpResponse(status=416)
+            response["Content-Range"] = f"bytes */{size}"
+            return response
+        status = 206
+
+    def chunks(first, last):
+        with open(path, "rb") as fh:
+            fh.seek(first)
+            left = last - first + 1
+            while left > 0:
+                block = fh.read(min(1024 * 1024, left))
+                if not block:
+                    break
+                left -= len(block)
+                yield block
+
+    response = StreamingHttpResponse(chunks(start, end), status=status,
+                                     content_type=doc.mime_type or "application/octet-stream")
+    response["Content-Length"] = str(end - start + 1)
+    response["Accept-Ranges"] = "bytes"
+    if status == 206:
+        response["Content-Range"] = f"bytes {start}-{end}/{size}"
+    response["Cache-Control"] = "private, max-age=3600"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@permission_required("core.view_document", raise_exception=True)
+def document_zip_entry(request, pk, index):
+    """One file from inside a zip, extracted on the fly (size-capped): PDFs and images to be shown in the preview,
+    anything else as a download."""
+    import mimetypes
+    import zipfile
+    from urllib.parse import quote
+
+    from django.http import StreamingHttpResponse
+
+    from .services import zipview
+
+    doc = get_object_or_404(Document.with_trash, pk=pk)
+    if not zipview.is_zip(doc.mime_type, doc.original_filename):
+        raise Http404
+    try:
+        name, size, stream, archive = zipview.open_entry(doc.file.path, index)
+    except zipview.EntryUnavailable as exc:
+        return HttpResponse(str(exc), status=422, content_type="text/plain")
+    except (zipfile.BadZipFile, OSError, NotImplementedError):
+        return HttpResponse("This file cannot be taken out of the zip: download the zip.", status=422,
+                            content_type="text/plain")
+
+    def chunks():
+        try:
+            while block := stream.read(1024 * 1024):
+                yield block
+        finally:
+            stream.close()
+            archive.close()
+
+    base = name.rsplit("/", 1)[-1] or "file"
+    shown = bool(zipview.SHOWN.search(base))
+    response = StreamingHttpResponse(chunks(), content_type=mimetypes.guess_type(base)[0] or "application/octet-stream")
+    response["Content-Length"] = str(size)
+    response["Content-Disposition"] = f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(base)}"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, max-age=300"
+    return response
+
+
 @permission_required("core.view_document", raise_exception=True)
 def document_pdf(request, pk):
     """The document as a PDF for reading: the file itself, or the PDF copy of a Word/Excel/PowerPoint file."""
@@ -409,13 +515,28 @@ def document_upload(request):
                        folder=filing.folder_for(company, relpath) or folder)
         doc.file = upload
         doc.save()
+        _recording_date(doc)
         return JsonResponse({"id": doc.pk, "title": doc.title, "pending": False})
     doc = Document(review_status=Document.Review.PENDING, source_path=relpath, folder=folder,
                    category=category or Document.Category.OTHER, notes="Uploaded on the Documents page")
     doc.file = upload
     doc.save()
+    _recording_date(doc)
     doc = filing.receive(doc, company=company, category=category)
     return JsonResponse({"id": doc.pk, "title": doc.title, "pending": doc.to_verify})
+
+
+def _recording_date(doc):
+    """Audio and video: the recording date written in the file becomes the document date (or its suggestion)."""
+    from .services import media
+
+    if doc.document_date or not media.kind(doc.mime_type, doc.original_filename):
+        return
+    when = media.recording_date(doc.file.path)
+    if when:
+        field = "suggested_date" if doc.to_verify else "document_date"
+        setattr(doc, field, when)
+        doc.save(update_fields=[field])
 
 
 # --- To verify: filing new documents ---------------------------------------------------------------
