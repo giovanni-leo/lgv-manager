@@ -393,7 +393,7 @@ class HomeTodoTests(TestCase):
         CompanyMetric.objects.create(company=poor, as_of=today, cash=Decimal(300000), monthly_burn=Decimal(100000))
         page = self.client.get("/")
         html = page.content.decode()
-        todo = html.split('id="todo-card"')[1].split("</section>")[0]
+        todo = html.split('class="todo-list')[1].split("</ul>")[0]          # the list (the add form names companies)
         self.assertIn("LateCo", todo)
         self.assertIn("Overdue", todo)
         self.assertIn("SoonCo", todo)
@@ -401,7 +401,7 @@ class HomeTodoTests(TestCase):
         self.assertIn("Runway 3.0 months", todo)
         self.assertLess(todo.index("LateCo"), todo.index("Runway 3.0"))       # overdue, then alerts, then soon
         self.assertLess(todo.index("Runway 3.0"), todo.index("SoonCo"))
-        self.assertIn("report missing", todo)                               # PoorCo's quarterly report
+        self.assertIn("Q3 2026 report from PoorCo", todo)                     # PoorCo's quarterly report, a task
         self.assertIn(f"/deals/{late.pk}/", todo)
         self.assertContains(page, '<dl class="kpis">')
         self.assertIn("Coming up", html)

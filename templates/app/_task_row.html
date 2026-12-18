@@ -1,0 +1,7 @@
+{% load i18n vc %}<li class="task-row{% if not t.is_open %} closed{% elif t.snoozed_until and t.snoozed_until > today %} snoozed{% elif t.due_on and t.due_on < today %} overdue{% endif %}">
+  <span class="when">{% if not t.is_open %}{{ t.get_status_display }}{% elif t.snoozed_until and t.snoozed_until > today %}⏰ {{ t.snoozed_until|date:"m-d" }}{% elif t.due_on %}{% if t.due_on < today %}{% translate "overdue" %} · {{ t.due_on|date:"m-d" }}{% else %}{{ t.due_on|days_left }}{% endif %}{% else %}—{% endif %}</span>
+  <span class="badge tk-{{ t.kind }}">{{ t.get_kind_display }}</span>
+  <span class="what"><strong>{{ t.title }}</strong>
+    <small>{% if show_company and t.company %}<a href="{% url 'company_detail' t.company_id %}">{{ t.company.name }}</a>{% endif %}{% if t.due_on %}{% if show_company and t.company %} · {% endif %}{% translate "due" %} {{ t.due_on|date:"Y-m-d" }}{% endif %}{% if t.notes %} · {{ t.notes|truncatechars:120 }}{% endif %}{% if t.close_note %} · {{ t.close_note }}{% endif %}{% if t.rule %} · <span title="{% translate 'Made by the fund rule for periodic reports' %}">{% translate "rule" %}</span>{% endif %}</small></span>
+  {% include "app/_task_actions.html" %}
+</li>

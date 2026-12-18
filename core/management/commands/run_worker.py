@@ -57,6 +57,12 @@ class Command(BaseCommand):
                         log.info("Added %s exchange rate(s) from the ECB", added)
                 except Exception:  # offline or ECB down: try again later
                     log.warning("Could not load the ECB exchange rates", exc_info=True)
+                try:                                 # the fund's rules make and close their tasks
+                    from core.services import tasks as task_engine
+
+                    task_engine.sync()
+                except Exception:
+                    log.exception("Could not run the task rules")
                 try:                                 # documents in the trash for more than 30 days go for good
                     from core.services import trash
 

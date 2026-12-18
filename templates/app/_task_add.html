@@ -1,0 +1,9 @@
+{% load i18n %}{% if perms.core.add_task %}<details class="task-add"{% if open_add %} open{% endif %}><summary class="btn small">＋ {% translate "Task" %}</summary>
+  <form method="post" action="{% url 'task_add' %}" class="task-form">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">{% if task_deal %}<input type="hidden" name="deal" value="{{ task_deal.pk }}">{% endif %}
+    {{ form.title }}
+    <div class="task-form-row">{{ form.kind }} <label class="small">{% translate "Due" %} {{ form.due_on }}</label>
+      {% if hide_company %}<input type="hidden" name="company" value="{{ form.initial.company.pk|default:'' }}">{% else %}{{ form.company }}{% endif %}</div>
+    {{ form.notes }}
+    <p><button class="btn primary small">{% translate "Add" %}</button></p>
+  </form></details>{% endif %}

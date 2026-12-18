@@ -38,6 +38,7 @@
     {% include "app/_suggestions.html" %}
   </div>
   <aside class="split-side">
+    {% if perms.core.view_task %}{% include "app/_tasks_card.html" %}{% endif %}
     {% include "app/deal/_next.html" %}
     {% include "app/deal/_company.html" %}
     {% include "app/_contacts_card.html" %}

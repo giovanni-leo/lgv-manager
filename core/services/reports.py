@@ -1,7 +1,8 @@
 """Periodic reports from portfolio companies: what is due, what is missing, and the request to send.
 
-Each company reports at the end of every period (quarterly unless its reporting frequency says otherwise)
-and has REPORT_DUE_DAYS days to send the report. The app prepares the request; one of us sends
+Each company reports at the end of every period (quarterly unless its reporting frequency says otherwise, or not at
+all) and has its own number of days to send the report (30 by default). Periods that ended before our first
+investment are not asked for. The app prepares the request; one of us sends
 it from their own mailbox and marks it as sent. A report counts as received when a report document dated on
 or after the period end is in the app (or was uploaded after it), or when someone marks it received by hand.
 """
@@ -60,6 +61,7 @@ class ReportStatus:
     state: str                    # to_request · requested · follow_up · overdue · received
     request: ReportRequest | None = None
     document: Document | None = None
+    task: object = None
 
     @property
     def needs_action(self):
@@ -67,7 +69,7 @@ class ReportStatus:
 
     STATE_LABELS = {"to_request": "Request to send", "requested": "Requested, waiting",
                     "follow_up": "No answer: send a reminder", "overdue": "Missing (past the deadline)",
-                    "received": "Received"}
+                    "received": "Received", "not_expected": "Not expected"}
 
     @property
     def state_label(self):
@@ -81,14 +83,38 @@ def received_document(company, period_end):
             .order_by("-document_date", "-uploaded_at").first())
 
 
-def report_status(company, today):
-    period_end = last_period_end(today, company.reporting_frequency)
-    due = period_end + timedelta(days=REPORT_DUE_DAYS)
+def first_investment(company):
+    return company.investments.order_by("invest_date").values_list("invest_date", flat=True).first()
+
+
+def expects_reports(company):
+    return company.status == Company.Status.PORTFOLIO and company.reporting_frequency != "none"
+
+
+def report_key(company, period_end):
+    return f"report:{company.pk}:{period_end.isoformat()}"
+
+
+def report_status(company, today, period_end=None):
+    """The state of the report of ``period_end`` (by default the latest period that ended); None when no report is
+    expected: the company sends none, or the period ended before our first investment."""
+    if company.reporting_frequency == "none":
+        return None
+    period_end = period_end or last_period_end(today, company.reporting_frequency)
+    first = first_investment(company)
+    if first and period_end < first:
+        return None
+    due = period_end + timedelta(days=company.report_days or REPORT_DUE_DAYS)
     request = company.report_requests.filter(period_end=period_end).first()
     doc = received_document(company, period_end)
     sent = request.sent_on if request else None
+    from core.models import Task
+
+    task = Task.objects.filter(key=report_key(company, period_end)).first()
     if doc is not None or (request and request.received_on):
         state = "received"
+    elif task is not None and task.status == Task.Status.NOT_NEEDED:
+        state = "not_expected"
     elif sent and today < sent + timedelta(days=FOLLOW_UP_DAYS):
         state = "requested"                      # waiting for the answer to the request or the reminder
     elif today > due:
@@ -98,14 +124,15 @@ def report_status(company, today):
     else:
         state = "to_request"
     return ReportStatus(company, period_end, period_label(period_end, company.reporting_frequency), due, state,
-                        request, doc)
+                        request, doc, task)
 
 
 def portfolio_report_statuses(today, company_ids=None):
     companies = Company.objects.filter(status=Company.Status.PORTFOLIO)
     if company_ids is not None:
         companies = companies.filter(pk__in=company_ids)
-    return [report_status(c, today) for c in companies.order_by("name")]
+    statuses = (report_status(c, today) for c in companies.order_by("name"))
+    return [st for st in statuses if st is not None]
 
 
 # --- The request --------------------------------------------------------------------------------

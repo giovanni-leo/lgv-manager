@@ -54,6 +54,6 @@ SECTIONS = {
     ("company", "profile"): Section(Company, ("name", "status", "sector", "city", "country", "website",
                                               "legal_name", "description"), "app/company/_about.html",
                                     "change_company"),
-    ("company", "governance"): Section(Company, ("board_role", "reporting_frequency", "data_room_url"),
+    ("company", "governance"): Section(Company, ("board_role", "reporting_frequency", "report_days", "data_room_url"),
                                        "app/company/_governance.html", "change_company"),
 }

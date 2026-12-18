@@ -165,6 +165,7 @@ def deal_context(request, deal):
         "existing_investors": [k for k in known_investors(deal.company)
                                if k.investor.pk not in {p.co_investor_id for p in ds.participants}],
         "notes": notes_and_agenda(deal=deal),
+        "tasks": _tasks_for(deal=deal),
         **_note_forms(deal.company),
         "interaction_target": {"company": deal.company.pk, "deal": deal.pk},
         "documents": Document.objects.filter(Q(deal=deal) | Q(company=deal.company), folder__isnull=True).order_by(
@@ -217,6 +218,7 @@ def company_context(request, company):
         "investments": company.investments.select_related("share_class").order_by("-invest_date"),
         "realizations": company.realizations.order_by("-realized_on"),
         "notes": notes_and_agenda(company=company),
+        "tasks": _tasks_for(company=company),
         "milestones": milestones(company),
         **_note_forms(company),
         "reports": report_documents(company),
@@ -342,6 +344,18 @@ def participant_delete(request, pk):
     return render(request, "app/deal/_participants.html", deal_context(request, deal))
 
 
+def _task_form():
+    from .views_tasks import TaskForm
+
+    return TaskForm()
+
+
+def _tasks_for(company=None, deal=None):
+    from .views_tasks import tasks_for
+
+    return tasks_for(company=company, deal=deal)
+
+
 def _note_forms(company, bound=None):
     """The add form of each list (the bound one, with its errors, when an addition failed)."""
     today = timezone.localdate()
@@ -465,8 +479,12 @@ def home(request):
     today = timezone.localdate()
     fund = active_fund(request)
     can_companies = request.user.has_perm("core.view_company")
+    from .services import tasks as task_engine
+
+    task_engine.sync(today)
     items = h.todos(request.user, fund, today)
-    kinds = [("deal", "Deals"), ("report", "Reports"), ("claude", "Claude"), ("alert", "Alerts"), ("inbox", "Inbox")]
+    kinds = [("task", "Tasks"), ("deal", "Deals"), ("report", "Reports"), ("claude", "Claude"), ("alert", "Alerts"),
+             ("inbox", "Inbox")]
     rounds = FundingRound.objects.filter(announced_on__isnull=False).exclude(company__status__in=["archived",
                                                                                                     "prospect"])
     return render(request, "core/home.html", {
@@ -479,7 +497,7 @@ def home(request):
         .order_by("-announced_on", "-id")[:6] if can_companies else [],
         "recent": Interaction.objects.filter(occurred_on__lte=today).select_related("company", "deal")
         .order_by("-occurred_on", "-id")[:8] if can_companies else [],
-        "fund": fund,
+        "fund": fund, "task_form": _task_form(),
     })
 
 

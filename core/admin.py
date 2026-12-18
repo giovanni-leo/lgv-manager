@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .models import (AiJob, CoInvestor, FundingRound, FundingRoundInvestor, InboundEmail, Suggestion, Company, CompanyMetric, Contact, RoundParticipant, ConvertibleTerms, Deal, DealStageHistory,
                      Document, DocumentFolder, DocumentLink, FxRate, InvestingEntity, Investment, Interaction,
-                     FundReport, FundReportCompany, Milestone, OptionPool, Realization, ReportRequest, ShareClass, ShareEvent, Valuation)
+                     FundReport, FundReportCompany, Milestone, Task, OptionPool, Realization, ReportRequest, ShareClass, ShareEvent, Valuation)
 from . import admin_users  # noqa: F401  (registers the simplified user admin)
 from .services.ownership import ownership_by_class, ownership_company
 
@@ -341,6 +341,16 @@ class CompanyMetricAdmin(ModelAdmin):
     search_fields = ["company__name"]
     autocomplete_fields = ["company"]
     essential = ["company", "as_of", "cash", "monthly_burn", "currency"]
+
+
+@admin.register(Task)
+class TaskAdmin(ModelAdmin):
+    list_display = ["title", "kind", "company", "due_on", "status", "snoozed_until"]
+    list_filter = ["status", "kind"]
+    search_fields = ["title", "notes", "company__name"]
+    autocomplete_fields = ["company", "deal", "document"]
+    readonly_fields = ["rule", "key", "created_at", "created_by", "closed_at", "closed_by"]
+    essential = ["title", "kind", "company", "deal", "due_on", "status", "snoozed_until", "notes", "document"]
 
 
 @admin.register(Milestone)

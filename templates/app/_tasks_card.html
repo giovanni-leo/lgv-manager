@@ -1,0 +1,6 @@
+{% load i18n %}<section class="card tasks-card" id="tasks-card">
+  <header><h2>{% translate "Tasks" %}</h2>{% include "app/_task_add.html" with form=tasks.form hide_company=True task_deal=deal %}</header>
+  <ul class="task-list">{% for t in tasks.open %}{% include "app/_task_row.html" with today=tasks.today %}{% empty %}<li class="muted small">{% translate "Nothing to do for now." %}</li>{% endfor %}</ul>
+  {% if tasks.closed %}<details class="task-closed"><summary class="muted small">{% translate "Done lately" %}</summary>
+    <ul class="task-list">{% for t in tasks.closed %}{% include "app/_task_row.html" with today=tasks.today %}{% endfor %}</ul></details>{% endif %}
+</section>

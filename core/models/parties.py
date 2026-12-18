@@ -69,6 +69,7 @@ class ReportingFrequency(models.TextChoices):
     QUARTERLY = "quarterly", _("Quarterly")
     SEMIANNUAL = "semiannual", _("Every six months")
     ANNUAL = "annual", _("Annual")
+    NONE = "none", _("No periodic reports")
 
 
 class Company(models.Model):
@@ -100,7 +101,11 @@ class Company(models.Model):
     board_role = models.TextField(_("our board role"), choices=BoardRole.choices,
                                   default=BoardRole.NONE, db_default=BoardRole.NONE)
     reporting_frequency = models.TextField(_("reporting frequency"), choices=ReportingFrequency.choices,
-                                           null=True, blank=True)
+                                           null=True, blank=True,
+                                           help_text=_("Empty: quarterly. “No periodic reports”: no report is expected."))
+    report_days = models.PositiveSmallIntegerField(_("days to send the report"), default=30, db_default=30,
+                                                   help_text=_("After the end of each period, e.g. 30 for a quarterly "
+                                                               "report, 120 for annual accounts."))
     class CapTableDetail(models.TextChoices):
         SIMPLE = "simple", _("Simple: our position and the rounds")
         FULL = "full", _("Full: totals per share class")
@@ -132,7 +137,7 @@ class Company(models.Model):
                                    name="companies_cap_table_detail_check"),
             models.CheckConstraint(
                 condition=Q(reporting_frequency__isnull=True)
-                | Q(reporting_frequency__in=["monthly", "quarterly", "semiannual", "annual"]),
+                | Q(reporting_frequency__in=["monthly", "quarterly", "semiannual", "annual", "none"]),
                 name="companies_reporting_frequency_check",
             ),
         ]

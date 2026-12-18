@@ -1,0 +1,20 @@
+{% load i18n %}{# The buttons of a task (t); next = the page to come back to. #}
+{% if perms.core.change_task %}<span class="task-actions">
+{% if t.is_open %}
+  {% if t.rule == "report" and t.company_id %}<a class="btn small" href="{% url 'report_request' t.company_id %}?period={{ t.key|slice:'-10:' }}&next={{ request.get_full_path|urlencode }}">{% translate "Request" %}</a>{% endif %}
+  <form method="post" action="{% url 'task_action' t.pk 'done' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button class="btn small" title="{% if t.rule == 'report' %}{% translate 'The report arrived' %}{% else %}{% translate 'Done' %}{% endif %}">✓ {% if t.rule == "report" %}{% translate "Received" %}{% else %}{% translate "Done" %}{% endif %}</button></form>
+  <details class="snooze-menu"><summary class="btn small subtle" title="{% translate 'Hide it until a date' %}">⏰</summary>
+    <form method="post" action="{% url 'task_action' t.pk 'snooze' %}" class="snooze-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button name="days" value="7" class="link-button small">{% translate "1 week" %}</button>
+      <button name="days" value="14" class="link-button small">{% translate "2 weeks" %}</button>
+      <button name="days" value="30" class="link-button small">{% translate "1 month" %}</button>
+      <span class="small"><input type="date" name="until" aria-label="{% translate 'Until' %}"> <button class="btn small">{% translate "Snooze" %}</button></span>
+    </form></details>
+  <form method="post" action="{% url 'task_action' t.pk 'not_needed' %}" class="inline" onsubmit="const r = prompt('{% translate "Why is it not needed? (optional)" %}', ''); if (r === null) return false; this.note.value = r;">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="note">
+    <button class="btn small subtle" title="{% if t.rule == 'report' %}{% translate 'No report expected for this period' %}{% else %}{% translate 'Not needed' %}{% endif %}">{% if t.rule == "report" %}{% translate "Not expected" %}{% else %}✕{% endif %}</button></form>
+{% else %}
+  <form method="post" action="{% url 'task_action' t.pk 'reopen' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="link-button small">{% translate "Reopen" %}</button></form>
+{% endif %}
+</span>{% endif %}

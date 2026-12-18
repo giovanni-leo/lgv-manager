@@ -23,7 +23,7 @@ GROUPS = [
     (_("Companies and people"), ["Company", "Contact", "CoInvestor"]),
     (_("Capital"), ["FundingRound", "FundingRoundInvestor", "Investment", "ConvertibleTerms", "Realization",
                     "Valuation", "ShareClass", "ShareEvent", "OptionPool"]),
-    (_("Monitoring"), ["CompanyMetric", "Milestone", "Interaction", "ReportRequest"]),
+    (_("Monitoring"), ["Task", "CompanyMetric", "Milestone", "Interaction", "ReportRequest"]),
     (_("Documents"), ["Document", "DocumentFolder"]),
     (_("Reports"), ["FundReport", "FundReportCompany"]),
     (_("Claude and email"), ["InboundEmail", "Suggestion", "AiJob"]),

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Tasks" %} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "Tasks" %}</h1>{% include "app/_task_add.html" with form=task_form %}</div>
+<nav class="tabs2 page-tabs">
+  <a href="?show=open" class="{% if show == 'open' %}on{% endif %}">{% translate "Open" %} <span class="count">{{ counts.open }}</span></a>
+  <a href="?show=snoozed" class="{% if show == 'snoozed' %}on{% endif %}">{% translate "Snoozed" %} <span class="count">{{ counts.snoozed }}</span></a>
+  <a href="?show=closed" class="{% if show == 'closed' %}on{% endif %}">{% translate "Done or not needed" %}</a>
+</nav>
+<section class="card"><ul class="task-list">
+  {% for t in tasks %}{% include "app/_task_row.html" with show_company=True %}{% empty %}<li class="muted">{% if show == "open" %}{% translate "Nothing to do." %}{% else %}{% translate "None." %}{% endif %}</li>{% endfor %}
+</ul></section>
+<p class="muted small">{% blocktranslate %}Tasks come from you (＋ Task) and from the fund's rules: for now, the periodic report of each portfolio company (made once per period; it closes by itself when the report arrives). Done or not needed, a task does not come back; snoozed, it comes back on its day.{% endblocktranslate %}</p>
+{% endblock %}

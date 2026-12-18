@@ -19,7 +19,9 @@
 <div class="split">
   <div class="split-main">
     <section class="card" id="todo-card">
-      <header><h2>{% translate "To do" %}</h2><span class="muted small">{% blocktranslate count n=todos|length %}{{ n }} open{% plural %}{{ n }} open{% endblocktranslate %}</span></header>
+      <header><h2>{% translate "To do" %}</h2><span class="muted small">{% blocktranslate count n=todos|length %}{{ n }} open{% plural %}{{ n }} open{% endblocktranslate %}</span>
+        {% if perms.core.view_task %}<a class="small" href="{% url 'task_list' %}">{% translate "All tasks" %}</a>{% endif %}
+        {% include "app/_task_add.html" with form=task_form %}</header>
       {% if todos %}
       <nav class="chips"><a href="#" data-kind="" class="on">{% translate "All" %} {{ todos|length }}</a>
         {% for k, label, n in todo_kinds %}{% if n %}<a href="#" data-kind="{{ k }}">{% translate label %} {{ n }}</a>{% endif %}{% endfor %}</nav>
@@ -27,13 +29,13 @@
         {% for t in todos %}
         <li class="todo {{ t.css }}" data-kind="{{ t.kind }}">
           <span class="when">{% if t.kind == "alert" %}—{% elif t.kind == "claude" or t.kind == "inbox" %}{% if t.when %}{% if t.when == today %}{% translate "today" %}{% else %}{% translate "since" %} {{ t.when|date:"m-d" }}{% endif %}{% else %}—{% endif %}{% elif t.when %}{% if t.css == "overdue" %}{% blocktranslate count n=t.days_late %}Overdue · {{ n }} day{% plural %}Overdue · {{ n }} days{% endblocktranslate %}{% else %}{{ t.when|days_left }}{% endif %}{% else %}—{% endif %}</span>
-          <span class="badge t-{{ t.kind }}">{% if t.kind == "deal" %}{% translate "Deal" %}{% elif t.kind == "report" %}{% translate "Report" %}{% elif t.kind == "claude" %}Claude{% elif t.kind == "alert" %}{% translate "Alert" %}{% else %}{% translate "Inbox" %}{% endif %}</span>
-          <span class="what"><strong>{{ t.title }}</strong><small>{{ t.detail }}</small></span>
-          <a class="btn small{% if t.css == 'overdue' %} primary{% endif %}" href="{{ t.url }}">{% translate t.action %}</a>
+          <span class="badge t-{{ t.kind }}{% if t.task %} tk-{{ t.task.kind }}{% endif %}">{% if t.task %}{{ t.task.get_kind_display }}{% elif t.kind == "deal" %}{% translate "Deal" %}{% elif t.kind == "report" %}{% translate "Report" %}{% elif t.kind == "claude" %}Claude{% elif t.kind == "alert" %}{% translate "Alert" %}{% else %}{% translate "Inbox" %}{% endif %}</span>
+          <span class="what">{% if t.task %}<a class="plain" href="{{ t.url }}"><strong>{{ t.title }}</strong></a>{% else %}<strong>{{ t.title }}</strong>{% endif %}<small>{{ t.detail }}</small></span>
+          {% if t.task %}{% include "app/_task_actions.html" with t=t.task %}{% else %}<a class="btn small{% if t.css == 'overdue' %} primary{% endif %}" href="{{ t.url }}">{% translate t.action %}</a>{% endif %}
         </li>
         {% endfor %}
       </ul>
-      {% else %}<p class="muted">{% translate "Nothing to do: no deadline in the next two weeks, no report to request, no suggestion to review." %}</p>{% endif %}
+      {% else %}<p class="muted">{% translate "Nothing to do: no task open, no deadline in the next two weeks, no suggestion to review." %}</p>{% endif %}
     </section>
 
     {% if recent %}<section class="card">

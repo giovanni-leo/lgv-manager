@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from django.db.models import Count
 from django.urls import reverse
 
-from core.models import FUNNEL_STAGES, Company, Deal, DealStage, InboundEmail, Interaction, Milestone, Suggestion
+from core.models import FUNNEL_STAGES, Company, Deal, DealStage, InboundEmail, Interaction, Milestone, Suggestion, Task
 
 from .portfolio import RUNWAY_CRITICAL_MONTHS, company_summary, portfolio_totals, runway
 from .reports import portfolio_report_statuses
@@ -26,6 +26,7 @@ class Todo:
     detail: str
     url: str
     action: str
+    task: object = None              # a task of the to-do list: done, snooze and not needed act on it
 
     def urgency(self, today):
         if self.kind == "alert":
@@ -56,18 +57,16 @@ def todos(user, fund, today):
                 dates.append(d.deadline)
             if dates:
                 items.append(Todo("deal", min(dates), name, " · ".join(parts), url, "Open deal"))
+    if user.has_perm("core.view_task"):
+        from .tasks import visible
+
+        for t in visible(Task.objects.select_related("company", "deal"), today):
+            url = (reverse("company_detail", args=[t.company_id]) if t.company_id
+                   else reverse("deal_detail", args=[t.deal_id]) if t.deal_id else reverse("task_list"))
+            detail = " · ".join(x for x in (t.company.name if t.company_id else "", (t.notes or "")[:120]) if x)
+            items.append(Todo("report" if t.rule == "report" else "task", t.due_on, t.title, detail, url, "Open",
+                              task=t))
     if user.has_perm("core.view_company"):
-        for st in portfolio_report_statuses(today):
-            if not st.needs_action:
-                continue
-            detail = {"to_request": f"{st.label} report to request (due {st.due_on:%Y-%m-%d})",
-                      "follow_up": f"{st.label} report: no answer to our request of {st.request.sent_on:%Y-%m-%d}"
-                      if st.request and st.request.sent_on else f"{st.label} report: no answer",
-                      "overdue": f"{st.label} report missing (due {st.due_on:%Y-%m-%d})"}[st.state]
-            asked = bool(st.request and st.request.sent_on)
-            action = "Prepare a reminder" if asked else "Prepare the request"
-            items.append(Todo("report", st.due_on, st.company.name, detail,
-                              reverse("report_request", args=[st.company.pk]) + "?next=/", action))
         for c in Company.objects.filter(status=Company.Status.PORTFOLIO):
             r = runway(c, today)
             if r and r.months is not None and r.months < RUNWAY_CRITICAL_MONTHS:
@@ -163,7 +162,7 @@ def coming_up(today):
                                  deadline__lte=end).select_related("company"):
         items.append({"date": d.deadline, "title": d.company.name, "text": "round deadline", "note": d.round_name or "",
                       "url": reverse("deal_detail", args=[d.pk])})
-    statuses = [s for s in portfolio_report_statuses(today) if s.state != "received"]
+    statuses = [s for s in portfolio_report_statuses(today) if s.state not in ("received", "not_expected")]
     if statuses and today <= statuses[0].due_on <= end:
         items.append({"date": statuses[0].due_on, "title": f"{statuses[0].label} reports due",
                       "text": f"{len(statuses)} compan{'ies' if len(statuses) != 1 else 'y'} still to send",

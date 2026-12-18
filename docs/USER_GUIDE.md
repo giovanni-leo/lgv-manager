@@ -161,9 +161,18 @@ Other cases:
 
 The **Portfolio** page lists every company of the fund with these figures and the totals.
 
+## 5.5 Tasks
+
+One list of what the fund has to do, in **Home › To do**, in the **Tasks** card of each company and deal, and on the **Tasks** page (*All tasks*, in To do).
+
+- **＋ Task**: what (sign the waiver, pay the Series C instalment, send the proxy…), the kind (signature, payment, send / reply, prepare a meeting, other), the due date, the company and notes.
+- On each task: **✓ Done**; **⏰** snoozes it for a week, two weeks, a month or until a date (it is hidden until then, and comes back); **✕** not needed (you can say why). Done or not needed, a task stays in *Done or not needed* on the Tasks page, with who closed it and when, and can be **reopened**.
+- **Tasks made by the fund's rules.** For now one rule: the **periodic report** of each portfolio company. For the latest period that ended it makes one task, “Q3 2026 report from …”, due the number of days after the period set for the company (Governance › *Days to send the report*, 30 by default). It is made once: what you decide on it stays. It closes by itself when a report of the period arrives (a document tagged Investor report, Financials or Board material, uploaded, sent by email or filed from To verify). On the task: **Request** prepares the email to ask for it (marking it sent snoozes the task for 14 days, then it comes back if nothing arrived), **✓ Received** when it came by other ways, **Not expected** when there is no report for that period. No task is made for a company whose reporting is set to **No periodic reports**, nor for periods that ended before our first investment.
+- Next: more rules (general assemblies and board meetings to prepare, deal deadlines, payments of committed rounds) and tasks proposed by Claude from emails.
+
 ## 6. Company reports
 
-Each portfolio company sends a report at the end of every period (quarterly, unless **Governance › Reporting** says otherwise), within **30 days**. The app tells you where each one stands; it prepares the emails, but you send them from your own mailbox.
+Each portfolio company sends a report at the end of every period (quarterly, unless **Governance › Reporting** says otherwise; **No periodic reports** when it sends none), within the **days to send the report** set in Governance (30 by default; e.g. 120 for annual accounts). Periods that ended before our first investment are not asked for. Each report to obtain is also a **task** (section 5.5): it closes by itself when the report arrives. The app tells you where each one stands; it prepares the emails, but you send them from your own mailbox.
 
 The report of the latest period is shown in the company's **Governance** card, on the **Reports** page (all companies) and on **Home** (those needing action).
 
@@ -172,7 +181,8 @@ The report of the latest period is shown in the company's **Governance** card, o
 | **Request to send** | The period has ended and nobody has asked. **Prepare the request** writes the email to the CEO and CFO; **Open in my mail program**, send it, then click **Mark as sent**. |
 | **Requested, waiting** | Sent less than 14 days ago. |
 | **No answer: send a reminder** | 14 days without an answer; the prepared text becomes a reminder. |
-| **Missing (past the deadline)** | 30 days after the period end, still no report. |
+| **Missing (past the deadline)** | The deadline has passed, still no report. |
+| **Not expected** | Someone clicked **Not expected** on the task: no report for that period. |
 | **Received** | A report, financial statements or board material dated after the period end is in the company's documents, or someone clicked **Received**. |
 
 The easiest way to file a report: forward the company's email to the app mailbox (section 8).

@@ -7,8 +7,10 @@ from .monitoring import CompanyMetric, Interaction, Milestone, ReportRequest
 from .parties import BoardRole, CoInvestor, Company, Contact, FxRate, InvestingEntity, ReportingFrequency
 from .reporting import FundReport, FundReportCompany
 from .pipeline import FUNNEL_STAGES, Deal, DealStage, DealStageHistory, RoundParticipant
+from .tasks import Task
 
 __all__ = [
+    "Task",
     "FundingRound", "FundingRoundInvestor",
     "AiJob", "AppSetting", "InboundEmail", "Suggestion",
     "BoardRole", "CoInvestor", "Company", "CompanyMetric", "ReportingFrequency", "RoundParticipant", "Contact", "ConvertibleTerms", "Currency", "Deal", "DealStage",
