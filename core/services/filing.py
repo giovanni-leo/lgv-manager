@@ -80,6 +80,7 @@ KEYWORDS = [  # (tag, words in the title or text that point to it); the first ma
     ("investor_report", ["investor report", "investor update", "quarterly report", "shareholder update",
                          "shareholder letter", "monthly update"]),
     ("pitch_deck", ["pitch deck", "investor presentation", "company presentation", " deck "]),
+    ("meeting", ["meeting recording", " recording ", " call ", "zoom", "teams meeting"]),
 ]
 
 

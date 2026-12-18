@@ -1,0 +1,34 @@
+{% load i18n static %}{# The "● Record" button and its dialog; the button says where the recording goes. #}
+<button type="button" class="btn small rec-button" data-recorder data-url="{% url 'document_upload' %}" data-documents="{% url 'documents' %}"
+        data-csrf="{{ csrf_token }}" data-company="{{ rec_company.pk|default:'' }}"
+        data-where="{% if rec_company %}{% blocktranslate with name=rec_company.name %}It will be filed for {{ name }}, tagged Meeting / call, and transcribed.{% endblocktranslate %}{% else %}{% translate "It will wait in To verify, transcribed, with a suggested company and tag." %}{% endif %}"
+        title="{% translate 'Record a meeting or a call; it is then transcribed' %}">● {% translate "Record" %}</button>
+{% if not recorder_dialog_done %}
+<dialog id="recorder-dialog" class="recorder">
+  <div data-state="choose">
+    <h2>{% translate "Record a meeting" %}</h2>
+    <p class="muted small rec-where"></p>
+    <div class="rec-choices">
+      <button type="button" class="btn" data-mode="mic">🎙 {% translate "This microphone" %}<small>{% translate "A meeting in the room, or a call on the loudspeaker" %}</small></button>
+      <button type="button" class="btn" data-mode="meeting">🖥 {% translate "Microphone + a meeting's sound" %}<small>{% translate "Teams, Zoom or Meet: the browser asks which window or tab to share. Tick “Share audio”. On a Mac, the meeting must run in a browser tab." %}</small></button>
+    </div>
+    <p class="notice small">{% translate "Tell the participants that you are recording." %}</p>
+    <p><button type="button" class="link-button small rec-close">{% translate "Cancel" %}</button></p>
+  </div>
+  <div data-state="recording" hidden>
+    <h2><span class="rec-dot"></span> {% translate "Recording" %} <span class="rec-clock">00:00</span></h2>
+    <p class="muted small"><span class="rec-what"></span> · {% translate "keep this page open; nothing is sent before Stop." %}</p>
+    <p><button type="button" class="btn primary rec-stop">■ {% translate "Stop and save" %}</button> <button type="button" class="btn rec-pause">{% translate "Pause" %}</button></p>
+  </div>
+  <div data-state="uploading" hidden>
+    <h2>{% translate "Saving the recording…" %}</h2>
+    <progress class="rec-progress" max="1" value="0"></progress>
+  </div>
+  <div data-state="error" hidden>
+    <h2>{% translate "Recording" %}</h2>
+    <p class="notice rec-error"></p>
+    <p><a class="btn small rec-save" href="#">⬇ {% translate "Save the recording on this computer" %}</a> <button type="button" class="btn small rec-close">{% translate "Close" %}</button></p>
+  </div>
+</dialog>
+<script src="{% static 'js/recorder.js' %}" defer></script>
+{% endif %}

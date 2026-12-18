@@ -146,8 +146,7 @@ class FakeWhisper:
         return iter(NS(start=a, end=b, text=" " + t) for a, b, t in spoken), NS(language="en", duration=15.0)
 
 
-@skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
-class TranscriptTests(TestCase):
+class WithFakeWhisper(TestCase):
     def setUp(self):
         from unittest import mock
 
@@ -160,6 +159,9 @@ class TranscriptTests(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+
+@skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+class TranscriptTests(WithFakeWhisper):
     def upload(self, name="call.mp3"):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -230,3 +232,47 @@ class TranscriptTests(TestCase):
         self.assertIn("Next steps\n- Prepare the March round", doc.summary)
         self.assertNotIn("Decisions", doc.summary)
         self.assertContains(self.client.get(f"/documents/{doc.pk}/view/"), "Board call of NeuroPath.")
+
+
+def browser_recording(seconds=3):
+    """Like what MediaRecorder sends: opus in webm, without the length written in the file."""
+    with tempfile.TemporaryDirectory() as work:
+        target = f"{work}/rec.webm"
+        subprocess.run(["ffmpeg", "-v", "quiet", "-y", "-f", "lavfi", "-i", f"sine=frequency=300:duration={seconds}",
+                        "-c:a", "libopus", "-live", "1", "-f", "webm", target], check=True, timeout=60)
+        with open(target, "rb") as fh:
+            return fh.read()
+
+
+@skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+class RecordingTests(WithFakeWhisper):
+    def post(self, **fields):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        name = "Meeting 2026-12-18 14-30.webm"
+        r = self.client.post("/documents/upload/", {"file": SimpleUploadedFile(name, browser_recording(), "audio/webm"),
+                                                    "relpath": name, "recorded": "1", **fields})
+        return Document.objects.get(pk=r.json()["id"])
+
+    def test_recorded_on_a_company_page(self):
+        from core.services import media, office
+
+        doc = self.post(company=self.company.pk, category="meeting")
+        self.assertEqual((doc.company, doc.category, doc.review_status, doc.title),
+                         (self.company, "meeting", None, "Meeting 2026-12-18 14-30"))
+        self.assertEqual((office.kind(doc), doc.transcript_status), ("audio", "queued"))  # audio, always transcribed
+        self.assertAlmostEqual(media.probe(doc.file.path)["duration"], 3, delta=0.5)  # its length now written
+        page = self.client.get(f"/companies/{self.company.pk}/")
+        self.assertContains(page, "data-recorder")
+        self.assertContains(page, "It will be filed for NeuroPath SA")
+
+    def test_recorded_without_company_is_suggested_again_from_the_transcript(self):
+        from django.core.management import call_command
+
+        doc = self.post()
+        self.assertEqual((doc.review_status, doc.suggested_company), ("pending", None))
+        call_command("run_transcriber", "--once")
+        doc.refresh_from_db()
+        # The transcript names "NeuroPath": the company is suggested from it (without Claude: from the names).
+        self.assertEqual((doc.suggested_company, doc.company_confidence), (self.company, 0.6))
+        self.assertContains(self.client.get("/documents/"), 'id="recorder-dialog"')

@@ -498,6 +498,15 @@ def document_upload(request):
     category = post.get("category") if post.get("category") in {c.value for c in Document.Category} else None
     folder = DocumentFolder.objects.filter(pk=int(post["folder"]), company=company).first() \
         if company and str(post.get("folder", "")).isdigit() else None
+    recorded = post.get("recorded") == "1"                 # a meeting recorded with the Record button
+    if recorded:
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .services import media
+
+        suffix = "." + upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ".webm"
+        upload = SimpleUploadedFile(upload.name, media.remux(upload.read(), suffix),
+                                    content_type=upload.content_type or "audio/webm")
     relpath = str(post.get("relpath") or upload.name)[:500]
     digest = hashlib.sha256()
     for chunk in upload.chunks():
@@ -517,14 +526,14 @@ def document_upload(request):
         doc.file = upload
         doc.save()
         _recording_date(doc)
-        _transcribe_if_short(doc)
+        _transcribe_if_short(doc, always=recorded)
         return JsonResponse({"id": doc.pk, "title": doc.title, "pending": False})
     doc = Document(review_status=Document.Review.PENDING, source_path=relpath, folder=folder,
                    category=category or Document.Category.OTHER, notes="Uploaded on the Documents page")
     doc.file = upload
     doc.save()
     _recording_date(doc)
-    _transcribe_if_short(doc)
+    _transcribe_if_short(doc, always=recorded)
     doc = filing.receive(doc, company=company, category=category)
     return JsonResponse({"id": doc.pk, "title": doc.title, "pending": doc.to_verify})
 
@@ -542,10 +551,13 @@ def _recording_date(doc):
         doc.save(update_fields=[field])
 
 
-def _transcribe_if_short(doc):
+def _transcribe_if_short(doc, always=False):
     from .services import transcribe
 
-    transcribe.maybe_queue(doc)
+    if always:
+        transcribe.queue(doc)
+    else:
+        transcribe.maybe_queue(doc)
 
 
 # --- Transcripts of audio and video ------------------------------------------------------------------

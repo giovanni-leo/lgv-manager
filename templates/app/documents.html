@@ -42,12 +42,15 @@
       </div>
     </form>
     {% if perms.core.add_document and not in_trash %}
+    <div class="upload-row">
     <div class="dropzone" id="dropzone" tabindex="0" role="button" data-url="{% url 'document_upload' %}"
          data-company="{{ params.company }}" data-category="{% if not review %}{{ params.category }}{% endif %}" data-folder="{% if not review %}{{ params.folder }}{% endif %}" data-review="{{ to_verify.url }}">
       <span class="dropzone-text">{% translate "Drop files or folders here, or click to upload files or" %} <button type="button" class="link-button" id="drop-folder-btn">{% translate "a folder" %}</button></span>
       <input type="file" id="drop-files" multiple hidden>
       <input type="file" id="drop-dir" webkitdirectory multiple hidden>
       <div class="dropzone-status" id="drop-status" aria-live="polite"></div>
+    </div>
+    {% include "app/_recorder.html" with rec_company=company %}
     </div>
     {% endif %}
     {% if question %}{% include "app/_document_answer.html" %}{% endif %}

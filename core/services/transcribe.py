@@ -109,10 +109,21 @@ def run(doc):
         Document.with_trash.filter(pk=doc.pk).update(transcript=transcript, transcript_status="done",
                                                      extracted_text=text)
         log.info("Transcribed document %s (%s, %s segments)", doc.pk, info.language, len(found))
+        _suggest_again(doc.pk)
     except Exception as exc:  # noqa: BLE001 - a broken file fails alone; the service carries on
         log.exception("Could not transcribe document %s", doc.pk)
         Document.with_trash.filter(pk=doc.pk).update(transcript_status="failed",
                                                      transcript={"error": f"{type(exc).__name__}: {exc}"[:500]})
+
+
+def _suggest_again(pk):
+    """A recording still waiting in To verify: now that its words are known, its company and tag are suggested
+    again from them (the first suggestion only had the file name)."""
+    from . import filing
+
+    doc = Document.objects.filter(pk=pk, review_status=Document.Review.PENDING).first()
+    if doc is not None and doc.extracted_text:
+        filing.receive(doc, hints=["A recording of a meeting or call: the text is its automatic transcript."])
 
 
 def next_queued():

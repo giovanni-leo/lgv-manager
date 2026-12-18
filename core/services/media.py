@@ -19,6 +19,8 @@ VIDEO_EXTENSIONS = {"mp4", "m4v", "mov", "webm", "mkv", "avi", "wmv", "3gp", "mp
 def kind(mime, filename):
     """"audio", "video" or None."""
     ext = os.path.splitext(filename or "")[1].lower().lstrip(".")
+    if (mime or "").lower().startswith("audio/") and ext in {"webm", "mp4", "ogg"}:
+        return "audio"                       # e.g. a meeting recorded in the browser: audio in a .webm
     if ext in VIDEO_EXTENSIONS:
         return "video"
     if ext in AUDIO_EXTENSIONS:
@@ -117,3 +119,23 @@ def thumbnail(path, media_kind, size=320):
         return _frame(path, size, "1") or _frame(path, size, None)
     info = probe(path)
     return (info["has_picture"] and _frame(path, size, None)) or _audio_card(info["duration"], size)
+
+
+def remux(data, suffix=".webm"):
+    """Recordings made in the browser have no length written in them (players cannot jump, the length shows as
+    unknown): rewriting the container with ffmpeg, without re-encoding, adds it. Returns the new bytes, or the
+    same ones if it fails."""
+    if not available():
+        return data
+    with tempfile.TemporaryDirectory() as work:
+        source, target = os.path.join(work, "in" + suffix), os.path.join(work, "out" + suffix)
+        with open(source, "wb") as fh:
+            fh.write(data)
+        try:
+            subprocess.run(["ffmpeg", "-v", "quiet", "-nostdin", "-y", "-i", source, "-c", "copy", target],
+                           capture_output=True, timeout=600, check=True)
+            with open(target, "rb") as fh:
+                fixed = fh.read()
+            return fixed or data
+        except Exception:  # noqa: BLE001
+            return data

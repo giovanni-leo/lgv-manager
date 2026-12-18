@@ -602,3 +602,18 @@ body.dragging-docs [data-drop-trash] { outline: 1px dashed var(--line); outline-
 .seg-time { flex-shrink: 0; background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: .78rem;
   font-variant-numeric: tabular-nums; cursor: pointer; margin-top: .15rem; }
 .seg-time:hover { text-decoration: underline; }
+
+/* Recording a meeting */
+.upload-row { display: flex; gap: .5rem; align-items: stretch; margin: 0 0 .7rem; }
+.upload-row .dropzone { flex: 1; margin: 0; }
+.rec-button { color: #b42318; white-space: nowrap; }
+.recorder { border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.4rem; max-width: 30rem; width: calc(100% - 2rem); }
+.recorder::backdrop { background: rgba(16, 24, 40, .35); }
+.recorder h2 { margin: 0 0 .5rem; font-size: 1.15rem; display: flex; align-items: center; gap: .5rem; }
+.rec-choices { display: flex; flex-direction: column; gap: .5rem; margin: .6rem 0; }
+.rec-choices .btn { text-align: left; padding: .6rem .8rem; }
+.rec-choices small { display: block; color: var(--muted); font-size: .78rem; margin-top: .15rem; }
+.rec-dot { width: .7rem; height: .7rem; border-radius: 50%; background: #d92d20; animation: rec-blink 1.2s infinite; }
+@keyframes rec-blink { 50% { opacity: .25; } }
+.rec-clock { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 500; }
+.rec-progress { width: 100%; }

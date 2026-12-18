@@ -31,7 +31,8 @@ def document_storage_key(instance, filename):
 
 DOCUMENT_CATEGORIES = [
     "pitch_deck", "term_sheet", "shareholders_agreement", "subscription", "board_minutes", "board_material",
-    "financials", "investor_report", "general_assembly", "cap_table", "charter", "regulatory", "legal", "other",
+    "financials", "investor_report", "general_assembly", "cap_table", "charter", "regulatory", "legal", "meeting",
+    "other",
 ]
 
 
@@ -86,6 +87,7 @@ class Document(models.Model):
         CHARTER = "charter", _("Charter / certificate of incorporation")
         REGULATORY = "regulatory", _("Regulatory")
         LEGAL = "legal", _("Legal")
+        MEETING = "meeting", _("Meeting / call")
         OTHER = "other", _("Other")
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, null=True, blank=True,

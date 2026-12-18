@@ -1,7 +1,8 @@
 {% load i18n vc %}<section class="card">
   <header><h2>{% translate "Documents" %}</h2>
     {% if documents_count %}<a class="btn small subtle" href="{% url 'documents' %}?company={{ company.pk }}">{% translate "All" %} ({{ documents_count }})</a>{% endif %}
-    {% if perms.core.add_document %}<a class="btn small" href="{% admin_add 'document' company=company.pk deal=deal.pk %}">{% translate "Upload" %}</a>{% endif %}</header>
+    {% if perms.core.add_document %}<a class="btn small" href="{% admin_add 'document' company=company.pk deal=deal.pk %}">{% translate "Upload" %}</a>
+    {% include "app/_recorder.html" with rec_company=company %}{% endif %}</header>
   {% for folder in document_folders %}
   <details class="doc-folder"{% if forloop.first %} open{% endif %}>
     <summary><strong>📁 {{ folder.name }}</strong> <span class="muted small">{{ folder.documents.all|length }}</span></summary>
