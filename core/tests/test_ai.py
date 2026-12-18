@@ -631,11 +631,11 @@ class FundingHistoryTests(TestCase):
         url = f"/companies/{self.company.pk}/"
         s = self.past_round()
         html = self.client.get(url).content.decode()
-        self.assertGreater(html.index("Suggestions from Claude"), html.index("<h2>Documents"))   # bottom of the main column
+        self.assertGreater(html.index("Suggestions from Claude"), html.index("Activity and events"))   # bottom of the main column
         self.assertLess(html.index('href="#suggestions-card"'), html.index("Capital and our position"))
         decide(s, self.user, accept=True)
         html = self.client.get(url).content.decode()
-        self.assertGreater(html.index("Suggestions from Claude"), html.index("<h2>Documents"))   # bottom of the main column
+        self.assertGreater(html.index("Suggestions from Claude"), html.index("Activity and events"))   # bottom of the main column
         self.assertNotIn('href="#suggestions-card"', html)
         self.assertIn("Update the web search", html)
         deal = Deal.objects.create(company=self.company)

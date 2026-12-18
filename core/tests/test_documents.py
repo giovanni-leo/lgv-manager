@@ -123,14 +123,11 @@ class DocumentsPageTests(TestCase):
         self.assertNotContains(page, "<script>alert")          # stripped by the database or escaped by us
         self.assertContains(page, "<mark>runway</mark>")
 
-    def test_company_card_groups_documents_by_folder(self):
+    def test_company_page_links_to_its_documents(self):
         page = self.client.get(f"/companies/{self.field.pk}/")
-        self.assertContains(page, "📁 Series B")
-        self.assertContains(page, "Stock purchase agreement")
-        self.assertContains(page, f"/documents/?company={self.field.pk}")
-        loose = make_document(self.field, "loose.txt", b"x", title="Loose note")
-        self.assertContains(self.client.get(f"/companies/{self.field.pk}/"), "Loose note")
-        self.assertEqual(loose.folder, None)
+        self.assertNotContains(page, "📁 Series B")                              # no documents card any more
+        self.assertContains(page, f'href="/documents/?company={self.field.pk}"')
+        self.assertContains(page, "data-recorder")
 
     def test_folder_deleted_keeps_documents(self):
         self.folder.delete()

@@ -9,6 +9,8 @@
     </div>
   </div>
   <div class="head-actions">
+    {% if perms.core.view_document %}<a class="btn" href="{% url 'documents' %}?company={{ company.pk }}" title="{% translate 'The documents of this company, on the Documents page' %}">📄 {% translate "Documents" %}{% if documents_count %} <span class="muted">{{ documents_count }}</span>{% endif %}</a>{% endif %}
+    {% if perms.core.add_document %}{% include "app/_recorder.html" with rec_company=company %}{% endif %}
     {% if company.data_room_url %}<a class="btn" href="{{ company.data_room_url }}" target="_blank" rel="noopener">{% translate "Data room" %} ↗</a>{% endif %}
     {% if perms.core.change_company or perms.core.add_deal %}
     <details class="add-menu">
@@ -36,7 +38,6 @@
   <div class="split-main">
     {% if show_portfolio %}{% include "app/company/_capital.html" %}{% else %}{% include "app/_funding_rounds.html" %}{% endif %}
     {% include "app/_events.html" %}
-    <div id="documents-card">{% include "app/_documents_card.html" %}</div>
     {% if not show_portfolio %}{% include "app/company/_investors.html" %}{% endif %}
     {% include "app/_suggestions.html" %}
   </div>
