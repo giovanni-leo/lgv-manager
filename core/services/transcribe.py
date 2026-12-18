@@ -54,6 +54,18 @@ def _load():
     return _model
 
 
+def _decode(path):
+    """The sound as Whisper wants it (16 kHz mono floats), decoded by ffmpeg: no dependence on the PyAV version that
+    faster-whisper would otherwise use (newer ones changed its interface)."""
+    import subprocess
+
+    import numpy as np
+
+    out = subprocess.run(["ffmpeg", "-v", "quiet", "-nostdin", "-i", path, "-vn", "-ac", "1", "-ar", "16000",
+                          "-f", "f32le", "-"], capture_output=True, check=True, timeout=3 * 3600).stdout
+    return np.frombuffer(out, dtype=np.float32)
+
+
 def stamp(seconds):
     seconds = int(seconds or 0)
     h, rest = divmod(seconds, 3600)
@@ -78,7 +90,8 @@ def run(doc):
     """Transcribe one document; progress is saved as it goes, so the page can show it."""
     Document.with_trash.filter(pk=doc.pk).update(transcript_status="running")
     try:
-        segments, info = _load().transcribe(doc.file.path, vad_filter=True, beam_size=5)
+        segments, info = _load().transcribe(_decode(doc.file.path), vad_filter=True, beam_size=5,
+                                            multilingual=True)   # calls that switch language (Italian, English…)
         duration = float(getattr(info, "duration", 0) or 0)
         found, last_save = [], time.monotonic()
         for seg in segments:
