@@ -160,6 +160,7 @@ def _preview_context(doc):
             context["zip_error"] = True
     elif how in ("audio", "video"):
         context["media_url"] = reverse("document_media", args=[doc.pk])
+        context["transcript"] = _transcript_context(doc)
     companies = Company.objects.exclude(status="archived").order_by("name")
     if doc.deleted_at:
         from datetime import timedelta
@@ -516,12 +517,14 @@ def document_upload(request):
         doc.file = upload
         doc.save()
         _recording_date(doc)
+        _transcribe_if_short(doc)
         return JsonResponse({"id": doc.pk, "title": doc.title, "pending": False})
     doc = Document(review_status=Document.Review.PENDING, source_path=relpath, folder=folder,
                    category=category or Document.Category.OTHER, notes="Uploaded on the Documents page")
     doc.file = upload
     doc.save()
     _recording_date(doc)
+    _transcribe_if_short(doc)
     doc = filing.receive(doc, company=company, category=category)
     return JsonResponse({"id": doc.pk, "title": doc.title, "pending": doc.to_verify})
 
@@ -537,6 +540,71 @@ def _recording_date(doc):
         field = "suggested_date" if doc.to_verify else "document_date"
         setattr(doc, field, when)
         doc.save(update_fields=[field])
+
+
+def _transcribe_if_short(doc):
+    from .services import transcribe
+
+    transcribe.maybe_queue(doc)
+
+
+# --- Transcripts of audio and video ------------------------------------------------------------------
+
+def _transcript_context(doc):
+    from .services import transcribe
+
+    job = AiJob.objects.filter(kind=AiJob.Kind.TRANSCRIPT_SUMMARY, params__document=doc.pk).order_by("-created_at").first()
+    data = doc.transcript or {}
+    return {"doc": doc, "segments": [{"start": a, "stamp": transcribe.stamp(a), "text": t}
+                                     for a, _b, t in data.get("segments", [])],
+            "progress": data.get("progress"), "error": data.get("error"), "language": data.get("language"),
+            "enabled": transcribe.enabled(), "summary_job": job,
+            "summarizing": bool(job and job.status in (AiJob.Status.QUEUED, AiJob.Status.RUNNING))}
+
+
+@permission_required("core.view_document", raise_exception=True)
+def document_transcript(request, pk):
+    """The transcript part of the preview (reloaded while the transcription or the summary is under way)."""
+    doc = get_object_or_404(Document.with_trash, pk=pk)
+    return render(request, "app/_transcript.html", {"t": _transcript_context(doc)})
+
+
+@require_POST
+@permission_required("core.change_document", raise_exception=True)
+def document_transcribe(request, pk):
+    from .services import transcribe
+
+    doc = get_object_or_404(Document, pk=pk)
+    if transcribe.can_transcribe(doc):
+        transcribe.queue(doc)
+    return render(request, "app/_transcript.html", {"t": _transcript_context(doc)})
+
+
+@require_POST
+@permission_required("core.view_document", raise_exception=True)
+def document_summarize(request, pk):
+    from django.conf import settings
+
+    from .ai import jobs
+
+    doc = get_object_or_404(Document, pk=pk)
+    if settings.AI_ENABLED and doc.transcript_status == "done":
+        jobs.queue_transcript_summary(doc, request.user)
+    return render(request, "app/_transcript.html", {"t": _transcript_context(doc)})
+
+
+@permission_required("core.view_document", raise_exception=True)
+def document_transcript_txt(request, pk):
+    from urllib.parse import quote
+
+    from .services import transcribe
+
+    doc = get_object_or_404(Document.with_trash, pk=pk)
+    if not doc.transcript or not doc.transcript.get("segments"):
+        raise Http404
+    response = HttpResponse(transcribe.as_text_file(doc), content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(doc.title + ' - transcript.txt')}"
+    return response
 
 
 # --- To verify: filing new documents ---------------------------------------------------------------

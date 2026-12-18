@@ -104,6 +104,8 @@ def _run_job(job):
             from core.services import filing
 
             filing.run_job(job)
+        elif job.kind == AiJob.Kind.TRANSCRIPT_SUMMARY:
+            run_transcript_summary(job)
         job.status = AiJob.Status.DONE
     except Exception as exc:  # the job records the failure; the worker keeps running
         log.exception("Job %s failed", job.pk)
@@ -327,6 +329,9 @@ def _save_attachments(company, deal, attachments, infos, sender="", subject=""):
         hint = (f"Attached to an email from {sender}, subject “{subject}”{about}"
                 + (f"; the email reader saw it as: {info.category}" if info else "") + ".")
         saved.append(filing.receive(doc, hints=[hint]))
+        from core.services import transcribe
+
+        transcribe.maybe_queue(doc)                       # a recording: its transcript, if not too long
     return saved
 
 
@@ -564,3 +569,32 @@ def run_document_question(job):
     job.summary = answer.answer + (f"\n\n(Not read: {'; '.join(notes)})" if notes else "")
     job.params = {**job.params, "cited": [i for i in dict.fromkeys(answer.document_ids) if i in ids],
                   "read": len(read)}
+
+
+# --- Summary of a recording --------------------------------------------------------------------------------
+
+def queue_transcript_summary(doc, user=None):
+    active = AiJob.objects.filter(kind=AiJob.Kind.TRANSCRIPT_SUMMARY, params__document=doc.pk,
+                                  status__in=["queued", "running"]).first()
+    return active or AiJob.objects.create(kind=AiJob.Kind.TRANSCRIPT_SUMMARY, company=doc.company, fund=doc.fund,
+                                          requested_by=user, params={"document": doc.pk})
+
+
+def run_transcript_summary(job):
+    from core.services.transcribe import plain_text
+
+    doc = Document.with_trash.filter(pk=job.params.get("document")).first()
+    text = plain_text(doc.transcript) if doc else ""
+    if not text:
+        job.summary = "No transcript to summarise."
+        return
+    answer, usage = claude.summarize_recording(doc.title, text[:400_000])
+    _record_usage(job, usage)
+    parts = [answer.summary.strip()]
+    for heading, items in (("Key points", answer.key_points), ("Figures", answer.figures),
+                           ("Decisions", answer.decisions), ("Next steps", answer.next_steps)):
+        if items:
+            parts.append(heading + "\n" + "\n".join(f"- {i}" for i in items))
+    doc.summary = "\n\n".join(p for p in parts if p)
+    doc.save(update_fields=["summary"])
+    job.summary = f"Summary of “{doc.title}”."

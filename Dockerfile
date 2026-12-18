@@ -20,7 +20,7 @@ COPY . .
 RUN DJANGO_SECRET_KEY=build python manage.py compilemessages --ignore=.venv \
  && DJANGO_SECRET_KEY=build python manage.py collectstatic --noinput \
  && useradd --uid 1000 --create-home app \
- && mkdir -p /data/media && chown -R app:app /data /app
+ && mkdir -p /data/media /data/models && chown -R app:app /data /app
 
 USER app
 EXPOSE 8000

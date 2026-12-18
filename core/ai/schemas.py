@@ -216,3 +216,11 @@ class FilingSuggestion(BaseModel):
     title: str                    # short and specific, e.g. "Q1 2026 investor report"
     document_date: str            # YYYY-MM-DD, "" if unknown
     reason: str                   # one sentence: what in the document points to the company and the tag
+
+
+class RecordingSummary(BaseModel):
+    summary: str                  # 3 to 6 sentences: who speaks, about what, the outcome
+    key_points: list[str]
+    figures: list[str]            # amounts, valuations, dates, percentages as said, with what they refer to
+    decisions: list[str]
+    next_steps: list[str]         # with who does it and by when, when said

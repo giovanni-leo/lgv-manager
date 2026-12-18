@@ -151,6 +151,13 @@ class Document(models.Model):
     suggestion_reason = models.TextField(_("why"), null=True, blank=True, editable=False)
     suggestion_status = models.TextField(_("suggestion"), null=True, blank=True, editable=False,
                                          help_text=_("queued, done or failed"))
+    # Audio and video: the transcript made on the server (Whisper), and Claude's summary of it. The plain text
+    # also goes into extracted_text, so that search and Claude's questions read it like a PDF's.
+    transcript = models.JSONField(_("transcript"), null=True, blank=True, editable=False,
+                                  help_text=_('{"language", "duration", "segments": [[start, end, text], …]}'))
+    transcript_status = models.TextField(_("transcription"), null=True, blank=True, editable=False,
+                                         help_text=_("queued, running, done or failed"))
+    summary = models.TextField(_("summary"), null=True, blank=True, editable=False)
     deleted_at = models.DateTimeField(_("in the trash since"), null=True, blank=True, editable=False,
                                       help_text=_("Deleted documents stay in the trash for 30 days, then go for good."))
     suggestion_accepted = models.BooleanField(_("suggestion accepted"), null=True, blank=True, editable=False,

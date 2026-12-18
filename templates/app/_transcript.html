@@ -1,0 +1,55 @@
+{% load i18n %}{% with d=t.doc %}
+<section class="transcript" id="transcript-{{ d.pk }}"{% if d.transcript_status == "queued" or d.transcript_status == "running" or t.summarizing %} hx-get="{% url 'document_transcript' d.pk %}" hx-trigger="every 10s" hx-swap="outerHTML"{% endif %}>
+  <header class="transcript-head">
+    <h3>{% translate "Transcript" %}</h3>
+    <span class="transcript-actions">
+      {% if t.segments and d.transcript_status == "done" %}
+        {% if ai_enabled and not t.summarizing %}<button class="btn small" hx-post="{% url 'document_summarize' d.pk %}" hx-target="#transcript-{{ d.pk }}" hx-swap="outerHTML">✨ {% if d.summary %}{% translate "Summarize again" %}{% else %}{% translate "Summarize" %}{% endif %}</button>{% endif %}
+        <a class="btn small subtle" href="{% url 'document_transcript_txt' d.pk %}">⬇ .txt</a>
+      {% endif %}
+    </span>
+  </header>
+
+  {% if t.summarizing %}<p class="muted small">✨ {% translate "Claude is summarising the recording…" %}</p>
+  {% elif t.summary_job.status == "failed" and not d.summary %}<p class="notice small">{{ t.summary_job.error|default:_("Claude could not summarise it.") }}</p>{% endif %}
+  {% if d.summary %}<div class="recording-summary">{{ d.summary|linebreaks }}</div>{% endif %}
+
+  {% if not t.enabled %}<p class="muted small">{% translate "Transcription is turned off on this server (TRANSCRIBE_ENABLED)." %}</p>
+  {% elif d.transcript_status == "queued" %}<p class="muted small">⏳ {% translate "Waiting for the transcriber (one recording at a time)…" %}</p>
+  {% elif d.transcript_status == "running" %}<p class="muted small">🎙 {% translate "Transcribing on the server…" %}{% if t.progress is not None %} {{ t.progress }}%{% endif %} {% translate "The text appears below as it goes." %}</p>
+  {% elif d.transcript_status == "failed" %}<p class="notice small">{% translate "The transcription failed" %}{% if t.error %}: {{ t.error }}{% endif %}</p>{% endif %}
+  {% if t.enabled and d.transcript_status != "queued" and d.transcript_status != "running" and d.transcript_status != "done" and perms.core.change_document %}
+    <p><button class="btn small primary" hx-post="{% url 'document_transcribe' d.pk %}" hx-target="#transcript-{{ d.pk }}" hx-swap="outerHTML">🎙 {% if d.transcript_status == "failed" %}{% translate "Try again" %}{% else %}{% translate "Transcribe" %}{% endif %}</button>
+      <span class="muted small">{% translate "Made on this server: the recording does not leave it. It takes about half to the whole length of the recording." %}</span></p>
+  {% endif %}
+
+  {% if t.segments %}
+  <input type="search" class="transcript-filter" placeholder="{% translate 'Find in the transcript…' %}" aria-label="{% translate 'Find in the transcript' %}">
+  <ol class="segments">
+    {% for s in t.segments %}<li data-start="{{ s.start }}"><button type="button" class="seg-time" title="{% translate 'Play from here' %}">{{ s.stamp }}</button> <span>{{ s.text }}</span></li>{% endfor %}
+  </ol>
+  {% elif d.transcript_status == "done" %}<p class="muted small">{% translate "No speech was found in this recording." %}</p>{% endif %}
+  <script>(function () {         // a time plays from there; the line being spoken is marked; the box filters lines
+    const box = document.getElementById("transcript-{{ d.pk }}");
+    const player = document.querySelector("#doc-preview video, #doc-preview audio");
+    const lines = [...box.querySelectorAll(".segments li")];
+    box.addEventListener("click", (e) => {
+      const li = e.target.closest(".seg-time") && e.target.closest("li");
+      if (!li || !player) return;
+      player.currentTime = Number(li.dataset.start);
+      player.play();
+    });
+    if (player && lines.length) player.addEventListener("timeupdate", () => {
+      const now = player.currentTime;
+      let current = null;
+      for (const li of lines) { if (Number(li.dataset.start) <= now) current = li; else break; }
+      lines.forEach((li) => li.classList.toggle("now", li === current));
+    });
+    const filter = box.querySelector(".transcript-filter");
+    if (filter) filter.addEventListener("input", () => {
+      const q = filter.value.trim().toLowerCase();
+      lines.forEach((li) => { li.hidden = q && !li.textContent.toLowerCase().includes(q); });
+    });
+  })();</script>
+</section>
+{% endwith %}

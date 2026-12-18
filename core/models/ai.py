@@ -73,6 +73,7 @@ class AiJob(models.Model):
         REPORT_UPDATE = "report_update", _("Company update for the investor report")
         DOCUMENT_QUESTION = "document_question", _("Question about documents")
         DOCUMENT_FILING = "document_filing", _("Filing suggestion for a new document")
+        TRANSCRIPT_SUMMARY = "transcript_summary", _("Summary of a recording")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")
@@ -111,7 +112,7 @@ class AiJob(models.Model):
         verbose_name = _("Claude job")
         verbose_name_plural = _("Claude jobs")
         constraints = [
-            models.CheckConstraint(condition=Q(kind__in=["web_research", "email", "cap_table", "report_update", "document_question", "document_filing"]), name="ai_jobs_kind_check"),
+            models.CheckConstraint(condition=Q(kind__in=["web_research", "email", "cap_table", "report_update", "document_question", "document_filing", "transcript_summary"]), name="ai_jobs_kind_check"),
             models.CheckConstraint(condition=Q(status__in=["queued", "running", "done", "failed"]),
                                    name="ai_jobs_status_check"),
         ]

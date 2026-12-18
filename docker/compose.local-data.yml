@@ -11,6 +11,9 @@ services:
   worker:
     volumes:
       - ./data/media:/data/media
+  transcriber:            # the speech model stays in its Docker volume: it is downloaded again if lost
+    volumes:
+      - ./data/media:/data/media
   backup:
     volumes:
       - ./data/media:/data/media

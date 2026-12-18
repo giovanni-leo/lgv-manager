@@ -578,10 +578,27 @@ body.dragging-docs [data-drop-trash] { outline: 1px dashed var(--line); outline-
 .zip-view-bar { display: flex; gap: .6rem; align-items: center; margin: 0 0 .4rem; }
 .zip-view-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zip-view-open { margin-left: auto; }
-.media-video { width: 100%; max-height: 75vh; background: #000; border-radius: 6px; }
+.media-video { width: 100%; max-height: 55vh; background: #000; border-radius: 6px; }
 .media-audio { display: flex; flex-direction: column; align-items: center; gap: .8rem; padding: 2rem 1rem; }
 .media-audio-icon { width: 6rem; height: 6rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: 3rem;
   display: flex; align-items: center; justify-content: center; }
 .media-audio-title { font-weight: 600; text-align: center; }
 .media-audio audio { width: min(100%, 28rem); }
 .zip-contents { flex: 1; min-height: 0; overflow: auto; }
+
+/* Documents: transcripts of recordings */
+.docs3-preview:has(.transcript) { overflow: auto; }
+.transcript { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .5rem; }
+.transcript-head { display: flex; align-items: center; gap: .6rem; }
+.transcript-head h3 { margin: 0; font-size: 1rem; }
+.transcript-actions { margin-left: auto; display: flex; gap: .4rem; }
+.recording-summary { background: var(--accent-soft); border-radius: 8px; padding: .5rem .8rem; margin: .5rem 0; font-size: .9rem; }
+.recording-summary p { margin: .3rem 0; white-space: pre-line; }
+.transcript-filter { width: 100%; margin: .4rem 0; font-size: .85rem; }
+.segments { list-style: none; padding: 0; margin: 0; font-size: .9rem; line-height: 1.5; }
+.segments li { display: flex; gap: .5rem; padding: .15rem .3rem; border-radius: 4px; }
+.segments li.now { background: var(--accent-soft); }
+.segments li[hidden] { display: none; }
+.seg-time { flex-shrink: 0; background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: .78rem;
+  font-variant-numeric: tabular-nums; cursor: pointer; margin-top: .15rem; }
+.seg-time:hover { text-decoration: underline; }

@@ -133,3 +133,100 @@ class MediaTests(TestCase):
         self.assertEqual(self.client.get(f"/documents/{doc.pk}/thumb/").status_code, 200)
         self.assertContains(self.client.get("/documents/"), "🎵")
         self.assertEqual(self.client.get(f"/documents/{make_document(self.company, 'a.pdf', tiny_pdf('x')).pk}/media/").status_code, 404)
+
+
+class FakeWhisper:
+    """Stands in for faster-whisper's model: the speech below, whatever the file."""
+
+    def transcribe(self, path, **kwargs):
+        from types import SimpleNamespace as NS
+
+        spoken = [(0.0, 4.2, "Welcome to the NeuroPath board call."), (4.2, 9.8, "Revenue grew to 1.2 million."),
+                  (9.8, 15.0, "We plan a down round in March.")]
+        return iter(NS(start=a, end=b, text=" " + t) for a, b, t in spoken), NS(language="en", duration=15.0)
+
+
+@skipUnless(shutil.which("ffmpeg"), "ffmpeg is not installed")
+class TranscriptTests(TestCase):
+    def setUp(self):
+        from unittest import mock
+
+        from core.services import transcribe
+
+        self.admin = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        verified_client(self.client, self.admin)
+        self.company = Company.objects.create(name="NeuroPath SA")
+        patcher = mock.patch.object(transcribe, "_load", return_value=FakeWhisper())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def upload(self, name="call.mp3"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        r = self.client.post("/documents/upload/", {"file": SimpleUploadedFile(name, ffmpeg_clip(video=False), "audio/mpeg"),
+                                                    "company": self.company.pk, "category": "board_minutes",
+                                                    "relpath": name})
+        return Document.objects.get(pk=r.json()["id"])
+
+    def test_short_recording_is_transcribed_and_searchable(self):
+        from django.core.management import call_command
+
+        doc = self.upload()
+        self.assertEqual(doc.transcript_status, "queued")                       # short: straight away
+        self.assertContains(self.client.get(f"/documents/{doc.pk}/view/"), "Waiting for the transcriber")
+        call_command("run_transcriber", "--once")
+        doc.refresh_from_db()
+        self.assertEqual(doc.transcript_status, "done")
+        self.assertEqual(doc.transcript["segments"][1], [4.2, 9.8, "Revenue grew to 1.2 million."])
+        self.assertIn("down round", doc.extracted_text)
+        page = self.client.get("/documents/", {"q": "down round"})
+        self.assertEqual([d.title for d in page.context["page"]], [doc.title])  # found by what was said
+        view = self.client.get(f"/documents/{doc.pk}/view/")
+        self.assertContains(view, 'data-start="4.2"')
+        self.assertContains(view, "00:04")
+        txt = self.client.get(f"/documents/{doc.pk}/transcript.txt")
+        self.assertIn("[00:09] We plan a down round in March.", txt.content.decode())
+
+    def test_long_recording_on_request_and_failure(self):
+        from unittest import mock
+
+        from django.core.management import call_command
+        from django.test import override_settings
+
+        from core.services import transcribe
+
+        with override_settings(TRANSCRIBE_AUTO_MINUTES=0):
+            doc = self.upload()
+        self.assertIsNone(doc.transcript_status)                                 # too long: on request
+        self.assertContains(self.client.get(f"/documents/{doc.pk}/view/"), "🎙 Transcribe")
+        self.client.post(f"/documents/{doc.pk}/transcribe/")
+        doc.refresh_from_db()
+        self.assertEqual(doc.transcript_status, "queued")
+        with mock.patch.object(transcribe, "_load", side_effect=RuntimeError("no model")):
+            call_command("run_transcriber", "--once")
+        doc.refresh_from_db()
+        self.assertEqual((doc.transcript_status, doc.transcript["error"]), ("failed", "RuntimeError: no model"))
+        self.assertContains(self.client.get(f"/documents/{doc.pk}/view/"), "Try again")
+
+    def test_summary_by_claude(self):
+        from unittest import mock
+
+        from django.core.management import call_command
+        from django.test import override_settings
+
+        from core.ai import claude, jobs
+        from core.ai.schemas import RecordingSummary
+
+        doc = self.upload()
+        call_command("run_transcriber", "--once")
+        with override_settings(AI_ENABLED=True):
+            self.client.post(f"/documents/{doc.pk}/summarize/")
+        answer = RecordingSummary(summary="Board call of NeuroPath.", key_points=["Revenue up"],
+                                  figures=["Revenue: 1.2 million"], decisions=[], next_steps=["Prepare the March round"])
+        with mock.patch.object(claude, "summarize_recording", return_value=(answer, claude.Usage(3000, 300))) as m:
+            jobs.run_job(jobs.claim_next_job())
+        self.assertIn("down round", m.call_args.args[1])
+        doc.refresh_from_db()
+        self.assertIn("Next steps\n- Prepare the March round", doc.summary)
+        self.assertNotIn("Decisions", doc.summary)
+        self.assertContains(self.client.get(f"/documents/{doc.pk}/view/"), "Board call of NeuroPath.")

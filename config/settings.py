@@ -193,6 +193,12 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", BASE_DIR / "media"))
 MEDIA_URL = "/files/"
 DOCUMENT_MAX_UPLOAD_MB = int(env("DOCUMENT_MAX_UPLOAD_MB", "100"))
+# Transcription of audio and video on the server (faster-whisper, run by the "transcriber" service).
+TRANSCRIBE_ENABLED = env_bool("TRANSCRIBE_ENABLED", True)
+WHISPER_MODEL = env("WHISPER_MODEL", "small")           # tiny, base, small, medium: bigger is better and slower
+WHISPER_THREADS = int(env("WHISPER_THREADS", "3"))       # leave a core to the web app on a Raspberry Pi
+WHISPER_MODELS_DIR = env("WHISPER_MODELS_DIR", "/data/models")
+TRANSCRIBE_AUTO_MINUTES = int(env("TRANSCRIBE_AUTO_MINUTES", "30"))   # longer recordings: on request
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 

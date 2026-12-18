@@ -122,10 +122,12 @@
 {% elif preview.kind == "video" %}
   <video class="media-video" src="{{ preview.media_url }}" controls playsinline preload="metadata"
          onerror="this.replaceWith(Object.assign(document.createElement('p'), {className: 'notice', textContent: '{% translate "The browser cannot play this video (it happens with AVI, WMV and some MKV files): use Download to open it with another program." %}'}))"></video>
+  {% if preview.transcript %}{% include "app/_transcript.html" with t=preview.transcript %}{% endif %}
 {% elif preview.kind == "audio" %}
   <div class="media-audio"><div class="media-audio-icon" aria-hidden="true">♪</div><div class="media-audio-title">{{ d.title }}</div>
     <audio src="{{ preview.media_url }}" controls preload="metadata"
            onerror="this.replaceWith(Object.assign(document.createElement('p'), {className: 'notice', textContent: '{% translate "The browser cannot play this audio file: use Download to open it with another program." %}'}))"></audio></div>
+  {% if preview.transcript %}{% include "app/_transcript.html" with t=preview.transcript %}{% endif %}
 {% elif preview.kind == "text" %}
   <pre class="docs3-text">{{ d.extracted_text|truncatechars:60000 }}</pre>
 {% else %}
