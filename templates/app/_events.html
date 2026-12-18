@@ -1,18 +1,53 @@
-{% load i18n %}<section class="card" id="events-card">
-  <header><h2>{% translate "Activity and events" %}</h2></header>
-  {% if perms.core.add_interaction %}
-  <form class="quick-add" hx-post="{% url 'interaction_add' %}" hx-target="#events-card" hx-swap="outerHTML">
-    {% for k, v in interaction_target.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-    {{ interaction_form.occurred_on }}{{ interaction_form.kind }}
-    {{ interaction_form.summary }}
-    <button class="btn primary" type="submit">{% translate "Add" %}</button>
-    {% if interaction_form.errors %}<div class="errorlist">{% for f in interaction_form %}{{ f.errors }}{% endfor %}</div>{% endif %}
-  </form>
-  {% endif %}
-  <ol class="timeline">
-    {% for e in events %}
-    <li><time datetime="{{ e.date|date:'Y-m-d' }}">{{ e.date|date:"Y-m-d" }}</time>
-      <span class="badge ev-{{ e.code }}">{{ e.kind }}</span> {{ e.title }}</li>
-    {% empty %}<li class="muted">{% translate "Nothing recorded yet." %}</li>{% endfor %}
-  </ol>
+{% load i18n %}{# Notes (what we learned), the agenda (governance dates, and anything ahead) and news. #}
+<section class="card tabbed" id="events-card">
+  <header><h2>{% translate "Notes and agenda" %}</h2></header>
+  <nav class="tabs2" role="tablist">
+    <a href="#" data-tab="nt-notes" class="{% if open_tab == 'notes' or not open_tab %}on{% endif %}">{% translate "Notes" %} <span class="count">{{ notes.notes|length }}</span></a>
+    <a href="#" data-tab="nt-agenda" class="{% if open_tab == 'agenda' %}on{% endif %}">{% translate "Agenda" %}{% if notes.upcoming %} <span class="count ahead">{{ notes.upcoming|length }} {% translate "ahead" %}</span>{% endif %}</a>
+    <a href="#" data-tab="nt-news" class="{% if open_tab == 'news' %}on{% endif %}">{% translate "News" %} <span class="count">{{ notes.news|length }}</span></a>
+  </nav>
+
+  <div class="tab-panel" id="nt-notes"{% if open_tab and open_tab != 'notes' %} hidden{% endif %}>
+    {% if perms.core.add_interaction %}{% with form=note_forms.notes %}
+    <details class="note-add"{% if form.errors %} open{% endif %}><summary class="btn small">＋ {% translate "Note" %}</summary>
+      <form class="note-form" hx-post="{% url 'interaction_add' %}" hx-target="#events-card" hx-swap="outerHTML">
+        {% for k, v in interaction_target.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <input type="hidden" name="section" value="notes">
+        {% include "app/_note_fields.html" %}
+        <p><button class="btn primary small" type="submit">{% translate "Save" %}</button>
+          <span class="muted small">{% translate "Tip: record the call with ● Record and ask for its summary: the note is then written for you." %}</span></p>
+      </form>
+    </details>{% endwith %}{% endif %}
+    <ol class="notes-list">{% for i in notes.notes %}{% include "app/_note_item.html" %}{% empty %}<li class="muted">{% translate "No notes yet: calls, meetings and what we learned go here." %}</li>{% endfor %}</ol>
+  </div>
+
+  <div class="tab-panel" id="nt-agenda"{% if open_tab != 'agenda' %} hidden{% endif %}>
+    {% if perms.core.add_interaction %}{% with form=note_forms.agenda %}
+    <details class="note-add"{% if form.errors %} open{% endif %}><summary class="btn small">＋ {% translate "Date" %}</summary>
+      <form class="note-form" hx-post="{% url 'interaction_add' %}" hx-target="#events-card" hx-swap="outerHTML">
+        {% for k, v in interaction_target.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <input type="hidden" name="section" value="agenda">
+        {% include "app/_note_fields.html" %}
+        <p><button class="btn primary small" type="submit">{% translate "Save" %}</button>
+          <span class="muted small">{% translate "Board meetings and general assemblies; a date ahead shows in Home and in Governance." %}</span></p>
+      </form>
+    </details>{% endwith %}{% endif %}
+    <h3 class="muted small">{% translate "Ahead" %}</h3>
+    <ol class="notes-list">{% for i in notes.upcoming %}{% include "app/_note_item.html" %}{% empty %}<li class="muted">{% translate "Nothing planned." %}</li>{% endfor %}</ol>
+    {% if notes.past %}<h3 class="muted small">{% translate "Past" %}</h3>
+    <ol class="notes-list">{% for i in notes.past %}{% include "app/_note_item.html" %}{% endfor %}</ol>{% endif %}
+  </div>
+
+  <div class="tab-panel" id="nt-news"{% if open_tab != 'news' %} hidden{% endif %}>
+    {% if perms.core.add_interaction %}{% with form=note_forms.news %}
+    <details class="note-add"{% if form.errors %} open{% endif %}><summary class="btn small">＋ {% translate "News" %}</summary>
+      <form class="note-form" hx-post="{% url 'interaction_add' %}" hx-target="#events-card" hx-swap="outerHTML">
+        {% for k, v in interaction_target.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <input type="hidden" name="section" value="news">
+        {% include "app/_note_fields.html" %}
+        <p><button class="btn primary small" type="submit">{% translate "Save" %}</button></p>
+      </form>
+    </details>{% endwith %}{% endif %}
+    <ol class="notes-list">{% for i in notes.news %}{% include "app/_note_item.html" %}{% empty %}<li class="muted">{% translate "No news yet. Claude's web search proposes them; you can add one too." %}</li>{% endfor %}</ol>
+  </div>
 </section>

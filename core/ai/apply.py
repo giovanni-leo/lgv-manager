@@ -149,10 +149,9 @@ def _past_round(s):
 
 def _news(s):
     p = s.payload
-    details = "\n".join(x for x in (p.get("summary"), f"Source: {p['source_url']}" if p.get("source_url") else None)
-                        if x)
     Interaction.objects.create(company=s.company, occurred_on=parse_date(p.get("date")) or timezone.localdate(),
-                               kind="news", summary=p["headline"], details=details or None)
+                               kind="news", summary=p["headline"], details=p.get("summary") or None,
+                               url=(p.get("source_url") or "")[:1000] or None)
 
 
 EVENT_KINDS = {"general_assembly": "general_assembly", "board": "board", "meeting": "meeting"}
@@ -169,7 +168,7 @@ def _whole_number(value):
 
 
 def _event(s):
-    """An announced meeting becomes a dated entry in Activity and events (shown in Home while it is ahead)."""
+    """An announced meeting becomes a date in the agenda (shown in Home while it is ahead)."""
     p = s.payload
     when = parse_date(p.get("date"))
     if when is None:
@@ -179,10 +178,10 @@ def _event(s):
         return  # already recorded
     place = ", ".join(x for x in (p.get("time"), p.get("location")) if x)
     title = p.get("title") or EVENT_NAMES[kind]
-    details = "\n".join(x for x in (f"Agenda: {p['agenda']}" if p.get("agenda") else None,
-                                    f"Source: {s.source_url}" if s.source_url else None) if x)
     Interaction.objects.create(company=s.company, occurred_on=when, kind=kind,
-                               summary=f"{title}{' – ' + place if place else ''}"[:500], details=details or None)
+                               summary=f"{title}{' – ' + place if place else ''}"[:500],
+                               details=f"Agenda: {p['agenda']}" if p.get("agenda") else None,
+                               url=(s.source_url or "")[:1000] or None)
 
 
 def _figures(s):

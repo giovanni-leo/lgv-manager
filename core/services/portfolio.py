@@ -296,26 +296,39 @@ def deal_summary(deal):
     return d
 
 
-def timeline(company=None, deal=None, limit=30):
-    """Events of a company or deal, newest first: interactions, milestones, valuations, share events."""
-    items = []
-    interactions = Interaction.objects.select_related("contact")
+def notes_and_agenda(company=None, deal=None, today=None, limit=100):
+    """The three lists of a company or deal page: notes (what we learned: calls, meetings, emails, notes), the agenda
+    (board meetings and general assemblies, and anything dated in the future; next ones first) and news."""
+    from django.utils import timezone
+
+    today = today or timezone.localdate()
+    items = Interaction.objects.select_related("contact", "document")
     if company is not None:
-        interactions = interactions.filter(Q(company=company) | Q(deal__company=company))
+        items = items.filter(Q(company=company) | Q(deal__company=company))
     else:
-        interactions = interactions.filter(Q(deal=deal) | Q(company=deal.company, deal__isnull=True))
-    for i in interactions.order_by("-occurred_on", "-id")[:limit]:
-        items.append({"date": i.occurred_on, "kind": i.get_kind_display(), "code": i.kind,
-                      "title": i.summary, "detail": i.details, "obj": i})
-    if company is not None:
-        for m in company.milestones.all():
-            when = m.achieved_on or m.target_date
-            if when:
-                items.append({"date": when, "kind": _("Milestone"), "code": "milestone",
-                              "title": f"{m.title} ({m.get_status_display()})", "obj": m})
-        # Valuations are not events: they are in the capital table and the figures of the company page.
-    items.sort(key=lambda x: x["date"], reverse=True)
-    return items[:limit]
+        items = items.filter(Q(deal=deal) | Q(company=deal.company, deal__isnull=True))
+    notes, upcoming, past, news = [], [], [], []
+    for i in items.order_by("-occurred_on", "-id")[:limit * 3]:
+        section = i.section
+        if section == "news":
+            news.append(i)
+        elif section == "agenda":
+            (upcoming if i.occurred_on >= today else past).append(i)
+        else:
+            notes.append(i)
+    upcoming.sort(key=lambda i: i.occurred_on)                  # the next one first
+    return {"notes": notes[:limit], "upcoming": upcoming, "past": past[:limit], "news": news[:limit],
+            "today": today}
+
+
+def milestones(company):
+    """The company's milestones: those ahead (by target date), then those reached or given up (latest first)."""
+    rows = list(company.milestones.all())
+    ahead = sorted([m for m in rows if m.status in ("planned", "delayed")],
+                   key=lambda m: (m.target_date is None, m.target_date))
+    done = sorted([m for m in rows if m.status not in ("planned", "delayed")],
+                  key=lambda m: m.achieved_on or m.target_date or date.min, reverse=True)
+    return ahead + done
 
 
 def report_documents(company, limit=10):

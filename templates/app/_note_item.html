@@ -1,0 +1,20 @@
+{% load i18n %}<li class="note-item" id="note-{{ i.pk }}">
+  <details>
+    <summary><time datetime="{{ i.occurred_on|date:'Y-m-d' }}">{{ i.occurred_on|date:"Y-m-d" }}</time>
+      <span class="badge ev-{{ i.kind }}">{{ i.get_kind_display }}</span>
+      <span class="note-title">{{ i.summary }}</span>
+      {% if i.contact %}<span class="muted small">· {{ i.contact.full_name }}</span>{% endif %}
+      {% if i.details %}<span class="muted small" title="{% translate 'There is more text' %}">¶</span>{% endif %}
+      {% if i.document %}<span class="small" title="{{ i.document.title }}">📎</span>{% endif %}
+      {% if i.url %}<span class="small">↗</span>{% endif %}</summary>
+    <div class="note-body">
+      {% if i.details %}<div class="note-text">{{ i.details|linebreaks }}</div>{% endif %}
+      {% if i.url %}<p class="small"><a href="{{ i.url }}" target="_blank" rel="noopener noreferrer">{% translate "Source" %} ↗</a></p>{% endif %}
+      {% if i.document and not i.document.deleted_at %}<p class="small">📎 <a href="{% url 'documents' %}?company={{ i.document.company_id }}&doc={{ i.document.pk }}">{{ i.document.title }}</a></p>{% endif %}
+      <p class="note-actions small">
+        {% if perms.core.change_interaction %}<button type="button" class="link-button" hx-get="{% url 'interaction_edit' i.pk %}{% if interaction_target.deal %}?deal={{ interaction_target.deal }}{% endif %}" hx-target="#note-{{ i.pk }}" hx-swap="outerHTML">✎ {% translate "Edit" %}</button>{% endif %}
+        {% if perms.core.delete_interaction %}<button type="button" class="link-button danger-link" hx-post="{% url 'interaction_delete' i.pk %}{% if interaction_target.deal %}?deal={{ interaction_target.deal }}{% endif %}" hx-target="#events-card" hx-swap="outerHTML" hx-confirm="{% translate 'Delete this entry?' %}">{% translate "Delete" %}</button>{% endif %}
+      </p>
+    </div>
+  </details>
+</li>

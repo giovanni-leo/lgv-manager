@@ -123,8 +123,27 @@ class Interaction(models.Model):
                                 related_name="interactions", verbose_name=_("contact"))
     occurred_on = models.DateField(_("date"))
     kind = models.TextField(_("kind"), choices=Kind.choices)
-    summary = models.TextField(_("summary"))
-    details = models.TextField(_("details"), blank=True, null=True)
+    summary = models.TextField(_("title"))
+    details = models.TextField(_("notes"), blank=True, null=True)
+    url = models.URLField(_("link"), max_length=1000, blank=True, null=True, help_text=_("The source of a news item."))
+    document = models.ForeignKey("Document", on_delete=models.SET_NULL, null=True, blank=True, related_name="interactions",
+                                 verbose_name=_("document"),
+                                 help_text=_("e.g. the recording of the call, or the minutes of the board meeting"))
+
+    # Three lists on a company or deal page: notes (what we learned), the agenda (governance dates, and anything
+    # dated in the future) and news.
+    NOTE_KINDS = ["call", "meeting", "email", "note"]
+    AGENDA_KINDS = ["board", "general_assembly", "meeting"]
+
+    @property
+    def section(self):
+        from django.utils import timezone
+
+        if self.kind == "news":
+            return "news"
+        if self.kind in ("board", "general_assembly") or self.occurred_on > timezone.localdate():
+            return "agenda"
+        return "notes"
 
     class Meta:
         db_table = "interactions"

@@ -232,6 +232,11 @@ class TranscriptTests(WithFakeWhisper):
         self.assertIn("Next steps\n- Prepare the March round", doc.summary)
         self.assertNotIn("Decisions", doc.summary)
         self.assertContains(self.client.get(f"/documents/{doc.pk}/view/"), "Board call of NeuroPath.")
+        from core.models import Interaction
+
+        note = Interaction.objects.get(document=doc)                              # the note of the call, written
+        self.assertEqual((note.company, note.summary, note.kind), (self.company, doc.title, "note"))
+        self.assertIn("Prepare the March round", note.details)
 
 
 def browser_recording(seconds=3):

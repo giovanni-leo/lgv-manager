@@ -109,6 +109,62 @@ class PeopleOrderTests(TestCase):
         admin = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
         verified_client(self.client, admin)
         page = self.client.get(f"/companies/{co.pk}/")
-        order = [page.content.decode().index(n) for n in ("Eve CEO", "Di CFO", "Bob CTO", "Cy Chair", "Ann Board",
+        people = page.content.decode().split("<h2>People</h2>")[1]          # the People card (names are in forms too)
+        order = [people.index(n) for n in ("Eve CEO", "Di CFO", "Bob CTO", "Cy Chair", "Ann Board",
                                                           "Zed Advisor", "Fay None")]
         self.assertEqual(order, sorted(order))
+
+
+class NotesAndAgendaTests(TestCase):
+    def setUp(self):
+        from core.models import Company, Contact
+
+        self.admin = User.objects.create_superuser("g", "g@example.com", "a-long-test-password")
+        verified_client(self.client, self.admin)
+        self.co = Company.objects.create(name="NeuroPath SA", status="portfolio")
+        self.ceo = Contact.objects.create(company=self.co, full_name="Eve CEO", role="CEO")
+
+    def test_three_lists_and_where_entries_go(self):
+        from datetime import date, timedelta
+
+        from core.models import Interaction
+
+        today = date.today()
+        r = self.client.post("/interactions/add/", {"company": self.co.pk, "section": "notes", "occurred_on": today,
+                                                     "kind": "call", "summary": "Call with the CEO",
+                                                     "details": "Runway 14 months.\nPlans a Series C.",
+                                                     "contact": self.ceo.pk})
+        self.assertEqual(r.status_code, 200)
+        self.client.post("/interactions/add/", {"company": self.co.pk, "section": "agenda",
+                                                 "occurred_on": today + timedelta(days=40), "kind": "general_assembly",
+                                                 "summary": "General assembly 2027"})
+        self.client.post("/interactions/add/", {"company": self.co.pk, "section": "news", "occurred_on": today,
+                                                 "kind": "news", "summary": "NeuroPath gets CE mark",
+                                                 "url": "https://example.com/ce"})
+        Interaction.objects.create(company=self.co, kind="board", occurred_on=today - timedelta(days=90),
+                                   summary="Board Q3")
+        page = self.client.get(f"/companies/{self.co.pk}/")
+        notes = page.context["notes"]
+        self.assertEqual([i.summary for i in notes["notes"]], ["Call with the CEO"])
+        self.assertEqual([i.summary for i in notes["upcoming"]], ["General assembly 2027"])
+        self.assertEqual([i.summary for i in notes["past"]], ["Board Q3"])
+        self.assertEqual([i.url for i in notes["news"]], ["https://example.com/ce"])
+        self.assertContains(page, "Runway 14 months.<br>Plans a Series C.")       # the whole text, on its lines
+        self.assertContains(page, "1 ahead")
+        self.assertEqual(page.context["s"].next_assembly, today + timedelta(days=40))   # Governance still sees it
+        # Edit in place, then delete.
+        call = Interaction.objects.get(summary="Call with the CEO")
+        form = self.client.get(f"/interactions/{call.pk}/edit/")
+        self.assertContains(form, 'name="details"')
+        self.client.post(f"/interactions/{call.pk}/edit/", {"occurred_on": today, "kind": "meeting",
+                                                            "summary": "Meeting with the CEO", "details": "x"})
+        call.refresh_from_db()
+        self.assertEqual((call.kind, call.summary), ("meeting", "Meeting with the CEO"))
+        self.client.post(f"/interactions/{call.pk}/delete/")
+        self.assertFalse(Interaction.objects.filter(pk=call.pk).exists())
+
+    def test_milestones_card(self):
+        from core.models import Milestone
+
+        Milestone.objects.create(company=self.co, title="CE mark", category="regulatory", status="planned")
+        self.assertContains(self.client.get(f"/companies/{self.co.pk}/"), "<h2>Milestones</h2>")

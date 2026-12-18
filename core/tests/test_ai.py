@@ -614,7 +614,7 @@ class FundingHistoryTests(TestCase):
         self.assertIn("Series C</a>: Committed", investors)
         self.assertIn("MedCorp AG", investors)
         self.assertLess(company_page.index("<dt>Invested</dt>"), company_page.index("Capital and our position"))
-        self.assertLess(company_page.index("Capital and our position"), company_page.index("<h2>Activity"))
+        self.assertLess(company_page.index("Capital and our position"), company_page.index("<h2>Notes and agenda"))
 
         deal_page = self.client.get(f"/deals/{deal.pk}/").content.decode()
         existing = deal_page.split("Existing investors in the company")[1].split("</ul>")[0]
@@ -631,11 +631,11 @@ class FundingHistoryTests(TestCase):
         url = f"/companies/{self.company.pk}/"
         s = self.past_round()
         html = self.client.get(url).content.decode()
-        self.assertGreater(html.index("Suggestions from Claude"), html.index("Activity and events"))   # bottom of the main column
+        self.assertGreater(html.index("Suggestions from Claude"), html.index("Notes and agenda"))   # bottom of the main column
         self.assertLess(html.index('href="#suggestions-card"'), html.index("Capital and our position"))
         decide(s, self.user, accept=True)
         html = self.client.get(url).content.decode()
-        self.assertGreater(html.index("Suggestions from Claude"), html.index("Activity and events"))   # bottom of the main column
+        self.assertGreater(html.index("Suggestions from Claude"), html.index("Notes and agenda"))   # bottom of the main column
         self.assertNotIn('href="#suggestions-card"', html)
         self.assertIn("Update the web search", html)
         deal = Deal.objects.create(company=self.company)

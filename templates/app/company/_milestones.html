@@ -1,0 +1,11 @@
+{% load i18n vc %}<section class="card">
+  <header><h2>{% translate "Milestones" %}</h2>
+    {% if perms.core.add_milestone %}<a class="btn small subtle" href="{% admin_add 'milestone' company=company.pk %}">＋ {% translate "Milestone" %}</a>{% endif %}</header>
+  <ul class="milestones">
+    {% for m in milestones %}
+    <li class="ms-{{ m.status }}"><span class="ms-date">{% if m.achieved_on %}{{ m.achieved_on|date:"Y-m" }}{% elif m.target_date %}{{ m.target_date|date:"Y-m" }}{% else %}–{% endif %}</span>
+      <span><strong>{{ m.title }}</strong><small class="muted"> · {{ m.get_status_display }}{% if m.category %} · {{ m.get_category_display }}{% endif %}</small></span>
+      {% if perms.core.change_milestone %}<a class="small subtle-link" href="{% admin_change 'milestone' m.pk %}" title="{% translate 'Edit' %}">✎</a>{% endif %}</li>
+    {% empty %}<li class="muted small">{% translate "None yet: regulatory, clinical or commercial steps of the company." %}</li>{% endfor %}
+  </ul>
+</section>

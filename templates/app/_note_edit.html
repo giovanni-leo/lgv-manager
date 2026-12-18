@@ -1,0 +1,7 @@
+{% load i18n %}<li class="note-item editing" id="note-{{ item.pk }}">
+  <form class="note-form" hx-post="{% url 'interaction_edit' item.pk %}{% if deal_pk %}?deal={{ deal_pk }}{% endif %}" hx-target="#events-card" hx-swap="outerHTML">
+    {% include "app/_note_fields.html" %}
+    <p><button class="btn primary small" type="submit">{% translate "Save" %}</button>
+      <button class="btn small subtle" type="button" onclick="location.reload()">{% translate "Cancel" %}</button></p>
+  </form>
+</li>

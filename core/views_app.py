@@ -28,7 +28,7 @@ from .services.round_history import capital as capital_rows, history as round_hi
 from .services.reports import portfolio_report_statuses, report_status
 from .services.ownership import consistency_warnings
 from .services.portfolio import (company_summary, deal_summary, known_investors, portfolio_totals,
-                                 report_documents, runway, timeline)
+                                 milestones, notes_and_agenda, report_documents, runway)
 from .widgets import IsoDateInput
 
 OPEN_STAGES = [s.value for s in FUNNEL_STAGES if s != DealStage.INVESTED]
@@ -41,15 +41,49 @@ def _require(request, perm):
 
 # --- Quick-add forms ----------------------------------------------------------
 
+SECTION_KINDS = {"notes": Interaction.NOTE_KINDS, "agenda": Interaction.AGENDA_KINDS, "news": ["news"]}
+PLACEHOLDERS = {"notes": ("Call with the CEO, board dinner…", "What we learned: figures, decisions, worries, next steps…"),
+                "agenda": ("Board meeting, General assembly 2027…", "Place, agenda, who attends… (optional)"),
+                "news": ("Headline", "What it says (optional)")}
+
+
 class InteractionForm(forms.ModelForm):
+    """A note, an agenda date or a news item, on a company or deal page."""
+
     class Meta:
         model = Interaction
-        fields = ["occurred_on", "kind", "summary"]
+        fields = ["occurred_on", "kind", "summary", "details", "contact", "url", "document"]
         formfield_callback = formfield
+        widgets = {"details": forms.Textarea(attrs={"rows": 4})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, section="notes", company=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["summary"].widget.attrs["placeholder"] = "What happened?"
+        self.section = section if section in SECTION_KINDS else "notes"
+        kinds = SECTION_KINDS[self.section]
+        if self.instance.pk and self.instance.kind not in kinds:      # an old entry keeps its kind (e.g. a report)
+            kinds = [self.instance.kind, *kinds]
+        self.fields["kind"].choices = [(k, label) for k, label in Interaction.Kind.choices if k in kinds]
+        if self.section == "news":
+            self.fields["kind"].widget = forms.HiddenInput()
+            self.fields["kind"].initial = "news"
+        title, text = PLACEHOLDERS[self.section]
+        self.fields["summary"].widget.attrs["placeholder"] = title
+        self.fields["details"].widget.attrs["placeholder"] = text
+        self.fields["details"].widget.attrs["rows"] = 4 if self.section == "notes" else 2
+        self.fields["url"].widget.attrs["placeholder"] = "https://…"
+        self.fields["contact"].queryset = company.contacts.order_by("full_name") if company else Contact.objects.none()
+        self.fields["contact"].required = False
+        self.fields["document"].queryset = (company.documents.order_by("-document_date", "-uploaded_at")[:200]
+                                            if company else Document.objects.none())
+        self.fields["document"].required = False
+        if company:              # a sliced queryset cannot be filtered: validate against the company's documents
+            self.fields["document"].queryset = Document.objects.filter(
+                pk__in=list(company.documents.order_by("-document_date", "-uploaded_at")
+                            .values_list("pk", flat=True)[:200])).order_by("-document_date", "-uploaded_at")
+        if self.section != "news":
+            del self.fields["url"]
+        if self.section == "news":
+            del self.fields["contact"], self.fields["document"]
 
 
 class ParticipantForm(forms.Form):
@@ -130,7 +164,9 @@ def deal_context(request, deal):
         "funding_rounds": deal.company.funding_rounds.prefetch_related("investors__co_investor"),
         "existing_investors": [k for k in known_investors(deal.company)
                                if k.investor.pk not in {p.co_investor_id for p in ds.participants}],
-        "events": timeline(deal=deal),
+        "notes": notes_and_agenda(deal=deal),
+        **_note_forms(deal.company),
+        "interaction_target": {"company": deal.company.pk, "deal": deal.pk},
         "documents": Document.objects.filter(Q(deal=deal) | Q(company=deal.company), folder__isnull=True).order_by(
             "-document_date", "-uploaded_at")[:15],
         "document_folders": _folders(deal.company),
@@ -180,7 +216,9 @@ def company_context(request, company):
                                           stage__in=OPEN_STAGES + ["on_hold"]),
         "investments": company.investments.select_related("share_class").order_by("-invest_date"),
         "realizations": company.realizations.order_by("-realized_on"),
-        "events": timeline(company=company),
+        "notes": notes_and_agenda(company=company),
+        "milestones": milestones(company),
+        **_note_forms(company),
         "reports": report_documents(company),
         "contacts": [{"contact": c, "label": ""} for c in sort_people(company.contacts.all())],
         "funding_rounds": funding_rounds,
@@ -188,7 +226,6 @@ def company_context(request, company):
         "documents": company.documents.filter(folder__isnull=True).order_by("-document_date", "-uploaded_at")[:15],
         "document_folders": _folders(company),
         "metrics": company.metrics.order_by("-as_of")[:4],
-        "interaction_form": InteractionForm(initial={"occurred_on": timezone.localdate(), "kind": "note"}),
         "interaction_target": {"company": company.pk},
     }
 
@@ -305,21 +342,66 @@ def participant_delete(request, pk):
     return render(request, "app/deal/_participants.html", deal_context(request, deal))
 
 
+def _note_forms(company, bound=None):
+    """The add form of each list (the bound one, with its errors, when an addition failed)."""
+    today = timezone.localdate()
+    forms_ = {"notes": InteractionForm(section="notes", company=company, initial={"occurred_on": today, "kind": "call"}),
+              "agenda": InteractionForm(section="agenda", company=company, initial={"kind": "board"}),
+              "news": InteractionForm(section="news", company=company, initial={"occurred_on": today, "kind": "news"})}
+    if bound is not None:
+        forms_[bound.section] = bound
+    return {"note_forms": forms_}
+
+
+def _page_deal(request):
+    """The deal whose page the card is on (edits and deletions made on a deal page)."""
+    pk = request.GET.get("deal") or request.POST.get("deal") or ""
+    return Deal.objects.filter(pk=int(pk)).first() if str(pk).isdigit() else None
+
+
+def _notes_card(request, company, deal, open_tab="notes", bound=None, editing=None):
+    ctx = deal_context(request, deal) if deal else company_context(request, company)
+    ctx.update(_note_forms(company, bound))
+    ctx["open_tab"] = open_tab
+    if editing is not None:
+        ctx["editing"] = editing
+    return render(request, "app/_events.html", ctx)
+
+
 @require_POST
 @permission_required("core.add_interaction", raise_exception=True)
 def interaction_add(request):
     company = get_object_or_404(Company, pk=request.POST.get("company"))
     deal = get_object_or_404(Deal, pk=request.POST["deal"], company=company) if request.POST.get("deal") else None
-    form = InteractionForm(request.POST)
+    section = request.POST.get("section", "notes")
+    form = InteractionForm(request.POST, section=section, company=company)
     if form.is_valid():
-        interaction = form.save(commit=False)
-        interaction.company, interaction.deal = company, deal
-        interaction.save()
-        form = None
-    ctx = deal_context(request, deal) if deal else company_context(request, company)
-    if form is not None:
-        ctx["interaction_form"] = form
-    return render(request, "app/_events.html", ctx)
+        item = form.save(commit=False)
+        item.company, item.deal = company, deal
+        item.save()
+        return _notes_card(request, company, deal, open_tab=item.section)
+    return _notes_card(request, company, deal, open_tab=form.section, bound=form)
+
+
+@permission_required("core.change_interaction", raise_exception=True)
+def interaction_edit(request, pk):
+    """GET: the entry as a form, in place. POST: saved (the card comes back, on the entry's list)."""
+    item = get_object_or_404(Interaction.objects.select_related("company", "deal"), pk=pk)
+    company, deal = item.company or item.deal.company, _page_deal(request)
+    form = InteractionForm(request.POST or None, instance=item, section=item.section, company=company)
+    if request.method == "POST" and form.is_valid():
+        item = form.save()
+        return _notes_card(request, company, deal, open_tab=item.section)
+    return render(request, "app/_note_edit.html", {"form": form, "item": item, "deal_pk": deal.pk if deal else None})
+
+
+@require_POST
+@permission_required("core.delete_interaction", raise_exception=True)
+def interaction_delete(request, pk):
+    item = get_object_or_404(Interaction.objects.select_related("company", "deal"), pk=pk)
+    company, section, deal = item.company or item.deal.company, item.section, _page_deal(request)
+    item.delete()
+    return _notes_card(request, company, deal, open_tab=section)
 
 
 @permission_required("core.view_company", raise_exception=True)

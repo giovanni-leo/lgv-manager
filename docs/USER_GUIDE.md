@@ -44,7 +44,7 @@ From then on you need your user name, password and the current code. If you lose
 Three things work the same on every page:
 
 - **Edit** on a card turns it into a small form; change the values and click **Save**, without leaving the page.
-- **Each action sits next to what it changes**: *＋ Record a round* in the capital card, the drop zone on the Documents page, *Add* in People, *＋ Figures* in Figures, the quick form at the top of Activity. **⋯ More** (top right of a company page) holds the few actions on the whole company; on a deal page, **All fields** opens every field of the deal in Data.
+- **Each action sits next to what it changes**: *＋ Record a round* in the capital card, the drop zone on the Documents page, *Add* in People, *＋ Figures* in Figures, *＋ Note*, *＋ Date* and *＋ News* in Notes and agenda. **⋯ More** (top right of a company page) holds the few actions on the whole company; on a deal page, **All fields** opens every field of the deal in Data.
 - **Tabs** inside a card (e.g. *Rounds and cap table* · *If the company is sold*) switch what the card shows. Long lists keep a fixed height and scroll.
 
 ## 3. Home
@@ -84,7 +84,7 @@ A deal comes in three ways:
 - **Round and investors**, two tabs:
   - **Investors in this round**: each investor with type, role and status (contacted → signed), and the bar of what is committed. Add one at the bottom, or click **+ Add to this round** next to an existing investor of the company.
   - **Funding history of the company**: its past rounds.
-- **Activity and events**: a quick log (date, type, one line, **Add**).
+- **Notes and agenda**: notes of calls and meetings, the dates ahead, news (as on a company page, section 5.1).
 - **Documents**: files of the deal; click one to read it.
 - On the right: **Next step** (what to do and by when), **Company**, **People**, **More details** (source, notes, stage history).
 
@@ -109,11 +109,16 @@ Then the round form opens (section 5.3). The deal stays in the pipeline as *Inve
 
 - **Key figures**: invested, value today, multiple and IRR, our stake, cash and runway, next event.
 - **Capital and our position** (section 5.2).
-- **Activity and events**.
+- **Notes and agenda**, three lists:
+  - **Notes**: what we learned — calls, meetings, emails, notes, each with its date, a title, the person met and the whole text (write during the call). A note can point to a document (the recording, the minutes). Record a call with **● Record** and ask for its summary: the note is written for you, linked to the recording. Emails read by the app become notes too.
+  - **Agenda**: board meetings and general assemblies, and anything dated ahead — next ones first, then past ones. A date ahead shows in Home (*Coming up*) and in Governance (next general assembly). Convocations read in emails are proposed by Claude.
+  - **News**: headline, link and text; Claude's web search proposes them.
+  Click an entry to read it all, **✎ Edit** or **Delete**.
 - At the top right: **📄 Documents** opens the Documents page on this company (its documents are there, not on the company page), **● Record** records a meeting with it.
 - On the right:
   - **Company**: description, website, legal name, sector, location; **Edit** to change.
   - **Figures**: company value, runway, cash, burn, revenue, headcount.
+  - **Milestones**: regulatory, clinical, commercial steps — ahead first, then reached; **＋ Milestone** to add one.
   - **Governance**: our board role, reporting frequency, last report, assemblies, data room, and the latest period's **report** with its status (section 6).
   - **People**: management, board and every other contact, CEO and CFO first.
 - **⋯ More** (top right): a new follow-on deal, a revaluation between rounds (e.g. a write-down), share classes and events and all the fields in Data.
@@ -195,7 +200,7 @@ What happens:
 
 1. Claude reads the email and its attachments (PDF, images, Word, Excel).
 2. It recognises the company, or creates it. An email about a round opens a deal under *Sourced*; a report or a convocation from a portfolio company goes to that company, without a deal.
-3. The attachments are saved in **Documents**, with a tag and a folder; the email is logged in **Activity and events**.
+3. The attachments are saved in **Documents**, with a tag and a folder; the email becomes a note in **Notes and agenda**.
 4. Round figures, investors, people, key terms, upcoming meetings and the figures of a report arrive as **suggestions** on the page, to accept or reject.
 
 If Claude cannot tell which company it is, the email waits in **Inbox**: choose the company and click **Analyse again**.

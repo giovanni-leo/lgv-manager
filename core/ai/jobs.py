@@ -597,4 +597,11 @@ def run_transcript_summary(job):
             parts.append(heading + "\n" + "\n".join(f"- {i}" for i in items))
     doc.summary = "\n\n".join(p for p in parts if p)
     doc.save(update_fields=["summary"])
+    if doc.company_id and not doc.deleted_at:          # the call's note, written from the summary
+        note = Interaction.objects.filter(document=doc).first() or Interaction(
+            company=doc.company, document=doc, kind="call" if doc.category == "meeting" else "note")
+        note.occurred_on = doc.document_date or timezone.localdate(doc.uploaded_at)
+        note.summary = doc.title[:500]
+        note.details = doc.summary
+        note.save()
     job.summary = f"Summary of “{doc.title}”."
