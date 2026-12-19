@@ -348,7 +348,11 @@ def _task_form():
 
 
 def _tasks_for(company=None, deal=None):
+    from .services import tasks as task_engine
     from .views_tasks import tasks_for
+
+    if company is not None:
+        task_engine.sync(companies=[company])          # its report task is there even before Home is opened
 
     return tasks_for(company=company, deal=deal)
 

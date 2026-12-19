@@ -50,11 +50,14 @@ def _period_of(task):
     return date.fromisoformat(task.key.rsplit(":", 1)[1])
 
 
-def sync_reports(today=None):
+def sync_reports(today=None, companies=None):
     """Make the task of each company's latest report (once), and close the report tasks whose report has arrived or
-    is no longer expected. Safe to run as often as wanted."""
+    is no longer expected. Safe to run as often as wanted; ``companies`` limits it to some companies."""
     today = today or timezone.localdate()
-    for company in Company.objects.filter(status=Company.Status.PORTFOLIO):
+    portfolio = Company.objects.filter(status=Company.Status.PORTFOLIO)
+    if companies is not None:
+        portfolio = portfolio.filter(pk__in=[c.pk for c in companies])
+    for company in portfolio:
         st = report_status(company, today)
         if st is None or st.state in ("received", "not_expected"):
             continue
@@ -66,7 +69,10 @@ def sync_reports(today=None):
             Task.objects.create(key=key, rule="report", kind=Task.Kind.REPORT, company=company, fund=company.fund,
                                 title=f"{st.label} report from {company.name}", due_on=st.due_on,
                                 snoozed_until=sent + timedelta(days=FOLLOW_UP_DAYS) if sent else None)
-    for task in Task.objects.filter(rule="report", status=Task.Status.OPEN).select_related("company"):
+    open_tasks = Task.objects.filter(rule="report", status=Task.Status.OPEN).select_related("company")
+    if companies is not None:
+        open_tasks = open_tasks.filter(company__in=[c.pk for c in companies])
+    for task in open_tasks:
         company = task.company
         if company is None or not expects_reports(company):
             close(task, Task.Status.NOT_NEEDED, note="The company no longer sends periodic reports.")
@@ -94,6 +100,6 @@ def mark_report_received(task, user):
     return close(task, Task.Status.DONE, user, "Marked as received.")
 
 
-def sync(today=None):
+def sync(today=None, companies=None):
     """Every rule (one for now)."""
-    sync_reports(today)
+    sync_reports(today, companies)
