@@ -86,13 +86,14 @@ class PageTests(TestCase):
         with mock.patch("django.utils.timezone.localdate", return_value=D(2026, 10, 5)):
             self.assertContains(self.client.get("/"), "Laza")
 
-    def test_report_is_managed_in_governance(self):
+    def test_report_is_a_task_not_in_governance(self):
         with mock.patch("django.utils.timezone.localdate", return_value=D(2026, 11, 5)):
             page = self.client.get(f"/companies/{self.co.pk}/").content.decode()
         governance = page.split('id="company-%d-governance"' % self.co.pk)[1].split("</section>")[0]
-        self.assertIn("Q3 2026 report", governance)
-        self.assertIn("Missing (past the deadline)", governance)
-        self.assertIn(f"/companies/{self.co.pk}/report-request/", governance)
+        self.assertNotIn("Q3 2026 report", governance)                  # only once on the page: in Tasks
+        tasks = page.split('id="tasks-card"')[1].split("</section>")[0]
+        self.assertIn("Q3 2026 report", tasks)
+        self.assertIn(f"/companies/{self.co.pk}/report-request/", tasks)
         self.assertNotIn("Champion", page)
         head = page.split('<dl class="kpis">')[0]
         self.assertNotIn("Q3 2026 report", head)                     # not in the header any more

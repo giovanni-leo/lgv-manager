@@ -119,7 +119,7 @@ Then the round form opens (section 5.3). The deal stays in the pipeline as *Inve
   - **Company**: description, website, legal name, sector, location; **Edit** to change.
   - **Figures**: company value, runway, cash, burn, revenue, headcount.
   - **Milestones**: regulatory, clinical, commercial steps — ahead first, then reached; **＋ Milestone** to add one.
-  - **Governance**: our board role, reporting frequency, last report, assemblies, data room, and the latest period's **report** with its status (section 6).
+  - **Governance**: our board role, reporting frequency and days to send the report, last report, assemblies, data room. The report to obtain is in **Tasks** (section 5.5).
   - **People**: management, board and every other contact, CEO and CFO first.
 - **⋯ More** (top right): a new follow-on deal, a revaluation between rounds (e.g. a write-down), share classes and events and all the fields in Data.
 
@@ -174,7 +174,7 @@ One list of what the fund has to do, in **Home › To do**, in the **Tasks** car
 
 Each portfolio company sends a report at the end of every period (quarterly, unless **Governance › Reporting** says otherwise; **No periodic reports** when it sends none), within the **days to send the report** set in Governance (30 by default; e.g. 120 for annual accounts). Periods that ended before our first investment are not asked for. Each report to obtain is also a **task** (section 5.5): it closes by itself when the report arrives. The app tells you where each one stands; it prepares the emails, but you send them from your own mailbox.
 
-The report of the latest period is shown in the company's **Governance** card, on the **Reports** page (all companies) and on **Home** (those needing action).
+The report to obtain is a task: in the company's **Tasks** card and on **Home**. The **Reports** page shows all companies at once.
 
 | Status | Meaning, and what to do |
 | --- | --- |

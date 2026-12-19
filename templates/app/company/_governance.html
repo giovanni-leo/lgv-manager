@@ -3,18 +3,10 @@
     {% if perms.core.change_company %}<button class="btn small" hx-get="{% url 'section' 'company' company.pk 'governance' %}?edit=1" hx-target="#company-{{ company.pk }}-governance" hx-swap="outerHTML">{% translate "Edit" %}</button>{% endif %}</header>
   <dl class="pairs">
     <div><dt>{% translate "Our board role" %}</dt><dd>{{ company.get_board_role_display }}</dd></div>
-    <div><dt>{% translate "Reporting" %}</dt><dd>{{ company.get_reporting_frequency_display|default:"–" }}</dd></div>
+    <div><dt>{% translate "Reporting" %}</dt><dd>{{ company.get_reporting_frequency_display|default:_("Quarterly") }}{% if company.reporting_frequency != "none" %}<small>{% blocktranslate with n=company.report_days %}within {{ n }} days; the report to obtain is a task{% endblocktranslate %}</small>{% endif %}</dd></div>
     <div><dt>{% translate "Last report" %}</dt><dd>{{ s.last_report|date:"Y-m-d"|default:"–" }}</dd></div>
     <div><dt>{% translate "Last general assembly" %}</dt><dd>{{ s.last_assembly|date:"Y-m-d"|default:"–" }}</dd></div>
     <div class="{{ s.next_assembly|due_class:14 }}"><dt>{% translate "Next general assembly" %}</dt><dd>{{ s.next_assembly|date:"Y-m-d"|default:"–" }}{% if s.next_assembly %}<small>{{ s.next_assembly|days_left }}</small>{% endif %}</dd></div>
     <div><dt>{% translate "Data room" %}</dt><dd>{% if company.data_room_url %}<a href="{{ company.data_room_url }}" target="_blank" rel="noopener">{% translate "Open" %} ↗</a>{% else %}–{% endif %}</dd></div>
   </dl>
-  {% if report_st %}{% with st=report_st %}
-  <div class="report-box">
-    <p><strong>{{ st.label }} {% translate "report" %}</strong> <span class="badge rp-{{ st.state }}">{% translate st.state_label %}</span></p>
-    <p class="muted small">{% if st.state == "received" %}{% if st.document %}<a href="{% url 'documents' %}?company={{ company.pk }}&doc={{ st.document.pk }}">{{ st.document.title|truncatechars:40 }}</a>{% else %}{% translate "marked as received" %}{% endif %}
-      {% else %}{% translate "due" %} {{ st.due_on|date:"Y-m-d" }}{% if st.request.sent_on %} · {% translate "requested on" %} {{ st.request.sent_on|date:"Y-m-d" }}{% endif %}{% endif %}</p>
-    {% if st.state != "received" %}<p>{% include "app/_report_actions.html" %}</p>{% endif %}
-  </div>
-  {% endwith %}{% endif %}
 </section>
