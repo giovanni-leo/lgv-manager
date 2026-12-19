@@ -13,6 +13,8 @@ Three principles shape the whole app:
 2. **Deal flow and portfolio are kept apart.** A deal is evaluated in the **Pipeline**; when we invest, its round goes to a company in the **Portfolio**.
 3. **Claude proposes, you decide.** What Claude reads in an email or finds on the web arrives as a **suggestion**; it becomes data only when someone clicks **Accept**.
 
+**Section 12** says precisely how the app works: the states of deals, companies, tasks, reports, documents, emails and suggestions, and what changes them. Read it once: much of what the app does by itself is explained there.
+
 In this guide, button and page names are in **bold**, as on screen. Dates are always written **YYYY-MM-DD** (e.g. 2026-11-20), on the pages and when you type them.
 
 ## 1. First login
@@ -161,7 +163,7 @@ Other cases:
 
 The **Portfolio** page lists every company of the fund with these figures and the totals.
 
-## 5.5 Tasks
+### 5.5 Tasks
 
 One list of what the fund has to do, in **Home › To do**, in the **Tasks** card of each company and deal, and on the **Tasks** page (*All tasks*, in To do).
 
@@ -272,7 +274,194 @@ The text of these documents and emails is sent to Anthropic. Calculations (cap t
 - **Users and roles:** user menu › **Users** (administrators). Each row: the role, the funds a viewer or editor sees (an admin sees all), active or not, and **reset** of two-factor login for a lost phone; **Save** on the row. **New user** creates one with a one-time password, shown once, to send privately. You cannot remove your own admin role, and there is always at least one admin. (The same is in **Data › Users**.) A **viewer** sees and changes nothing; an **editor** adds and changes data and accepts suggestions; an **admin** also manages users and funds. **Reset two-factor authentication** helps a colleague who lost their phone.
 - **Data** holds every table with every field, for what the pages do not show: investments, valuations, figures, share classes and events, exchange rates, Claude jobs and their cost. The **column on the left** stays in place and lists the tables by subject (Pipeline, Companies and people, Capital, Monitoring, Documents, Reports, Claude and email, Settings); type in its box to filter. Click a table: its list opens on the right, with search and filters; click a line to open its form (main fields first, the rest under **More details**); **+** next to a table adds a new line. Every change is logged (who, what, when) in **Settings › Log entries**.
 
-## 12. Common problems
+## 12. How the app works: states and rules
+
+The app is not only a place to store data: some things change by themselves, and some of your actions have effects elsewhere. This chapter says, for each kind of element, **in which states it can be**, **what moves it from one state to another** (you, or the app by itself) and **what it changes elsewhere**. When something surprises you, the answer should be here.
+
+Three rules hold everywhere:
+
+- **Claude never changes data by itself.** It proposes (suggestions, filing of documents); a person accepts. The two exceptions are switched on by an administrator and said below: automatic filing of documents above a confidence, and the note written from the summary of a recording you asked for.
+- **What a rule decided once is not decided again.** A task made by a rule, a document already filed, an email already received: the app recognises them and never makes them twice.
+- **Nothing important is deleted at once.** Documents go to the trash for 30 days; tasks and suggestions closed stay listed with who closed them; every change to the data is in the change history (Data › Log entries).
+
+### 12.1 Deals
+
+A deal is a round we are evaluating, in the Pipeline. It always works on a **pipeline company** (status *Prospect*), never directly on a portfolio company (section 4).
+
+| Stage | Meaning |
+| --- | --- |
+| **Sourced** | Arrived, not yet looked at. |
+| **Qualified** | First meeting done; worth a look. |
+| **Review** | Being analysed. |
+| **Due diligence** | Checking in depth. |
+| **Term sheet** | Negotiating or signing terms. |
+| **Invested** | We invested; the round is in the portfolio. |
+| **On hold** | Paused, outside the funnel. |
+| **Passed** | We said no, outside the funnel. |
+
+**What changes the stage:** only you, by clicking a stage on the deal page (any stage, forwards or backwards). Every change is kept in the deal's history with its date.
+
+- From **Qualified** on, the deal must belong to a fund. With a single fund it is set by itself; with several, the app asks you to choose it first (Round card › Edit).
+- **Invested** first asks *where the round goes in the portfolio* (**Bring to portfolio**): either the pipeline company becomes a portfolio company (status *Portfolio*, with its documents, contacts and notes), or the round is added to a company already in the portfolio — then the deal's documents move there, its contacts are copied if not already known, and the pipeline company is archived if it has no other open deal.
+- **Invested** and **Passed** set the closing date (today, if empty).
+- An email about a company that already has an open deal adds to that deal; an email about a new company may create a deal at **Sourced** (section 12.6).
+
+**Effects:** open deals (Sourced to Term sheet, and On hold) are listed in the Pipeline and in a notice at the top of the company page. A deal's **next step** or **round deadline** within 14 days appears in Home › To do (overdue in red); round deadlines between 14 and 30 days ahead appear in *Coming up*.
+
+### 12.2 Companies
+
+| Status | Meaning |
+| --- | --- |
+| **Prospect** | A company of the deal flow (the pipeline company of a deal). |
+| **Portfolio** | We hold an investment. Reports are expected, figures and capital are followed. |
+| **Exited** | We sold; shown with *Show exited*. |
+| **Written off** | Lost; shown with *Show exited*. |
+| **Archived** | Kept for history (e.g. a pipeline twin after its round went to an existing portfolio company); not listed. |
+
+**What changes it:** *Prospect → Portfolio* happens by itself with **Bring to portfolio**; *Prospect → Archived* likewise in the case above. Every other change is made by hand in Data (company › status).
+
+**Effects of Portfolio:** the company gets the capital card, figures, milestones and governance, and the **report rule** applies to it (section 12.4). A company in the portfolio whose deal was a follow-on keeps a separate pipeline twin for the new deal; the portfolio record changes only when a round is recorded.
+
+### 12.3 Tasks
+
+A task is something the fund has to do: by hand (＋ Task) or made by a **rule** (for now only the periodic reports).
+
+| State | Meaning |
+| --- | --- |
+| **Open** | To do. Shown in Home › To do, in the Tasks card of its company or deal, on the Tasks page. |
+| **Snoozed** | Open, but hidden until a date (⏰). On that day it comes back by itself. |
+| **Done** | Closed: done (✓), with who and when. |
+| **Not needed** | Closed without doing it (✕ or *Not expected*), with the reason if given. |
+
+**What changes it:**
+
+| Action | Result |
+| --- | --- |
+| **✓ Done** | Done. For a report task (**✓ Received**): also marks the report of that period as received. |
+| **⏰** 1 week / 2 weeks / 1 month / a date | Snoozed until then. |
+| **✕** / **Not expected** | Not needed. For a report task: that period's report is *Not expected*. |
+| **Reopen** | Open again. For a report task: the report of that period is no longer counted as received by hand. |
+| A rule (by itself) | Makes the task once; closes it when what it waits for happens (12.4). |
+
+A task made by a rule has a fixed key (e.g. *report, NeuroPath, 2026-09-30*): it is made **once**. Closed by you, it stays closed; the rule will not make it again.
+
+**Order in To do:** overdue first (red), then alerts, then what is due within 7 days, then the rest by date.
+
+### 12.4 Periodic reports
+
+For each **portfolio** company the app expects a report at the end of every period.
+
+**Settings of the company** (Governance › Edit):
+
+- **Reporting**: monthly, quarterly, every six months, annual, or **No periodic reports**. Empty means quarterly.
+- **Days to send the report**: how long after the end of the period (30 by default; e.g. 120 for annual accounts).
+
+**The period asked for** is the latest that has ended (on 2026-12-19 for a quarterly report: Q3, ended 2026-09-30). The current period is never asked before it ends. Periods that ended **before our first investment** are not asked for. With *No periodic reports* nothing is asked.
+
+**The task.** For that period the rule makes one task, “Q3 2026 report from …”, due on the end of the period plus the days to send. The rule runs when Home, the Tasks page or the company page is opened, and every few hours in the background.
+
+**The state of the report** is worked out each time from the facts:
+
+| State | When | Shown as |
+| --- | --- | --- |
+| **Request to send** | Nothing sent yet, deadline not passed. | Task open. |
+| **Requested, waiting** | The request was marked sent less than 14 days ago. | Task snoozed (hidden) for those 14 days. |
+| **No answer: send a reminder** | 14 days or more after the request, still no report, deadline not yet passed. | Task open again; **Request** prepares the reminder. |
+| **Missing (past the deadline)** | Deadline passed, no report, and no request in the last 14 days. | Task overdue (red); **Request** prepares the request or the reminder. |
+| **Received** | A document tagged **Investor report**, **Financials** or **Board material** dated on or after the end of the period is in the company's documents (or, without a date, was uploaded after it) — or someone clicked **✓ Received**. | Task closed by itself (“Report received: …”). |
+| **Not expected** | Someone clicked **Not expected** on the task. | Task closed (Not needed). |
+
+**How a report arrives:** uploaded on the Documents page with one of the three tags; forwarded by email (its attachment waits in To verify, or is filed by itself with automatic filing; 12.5, 12.6); or filed from **To verify** with one of the three tags. As soon as it is filed, the next run of the rule closes the task.
+
+**What can surprise:** a report tagged *Other* does not count — change its tag. A report with a date before the end of the period counts for the earlier period, not this one. Setting a company to *No periodic reports* closes its open report tasks (“no longer sends periodic reports”).
+
+### 12.5 Documents
+
+| State | Meaning |
+| --- | --- |
+| **Filed** | Has a company and a tag. Listed under the company, searchable, read by Claude. |
+| **To verify** | New, waiting for its company and tag to be confirmed. Not listed under any company, not read by Claude's answers; listed in 📥 To verify. |
+| **Filed automatically** | Filed by the app because its suggestion was confident enough (only when automatic filing is on). Behaves as Filed. |
+| **In the trash** | Deleted: hidden everywhere, restorable for 30 days. |
+
+**How a document arrives:**
+
+| Way in | Result |
+| --- | --- |
+| Dropped with a company **and** a tag chosen (e.g. on a tag of a chosen company) | **Filed** at once. |
+| Dropped otherwise | **To verify**, with a suggested company and tag. |
+| Attachment of an email | **To verify**, with the email's company as a strong hint (also when the email's company was not recognised). |
+| Recorded with **● Record** on a company page (or on the Documents page with a company chosen) | **Filed** there, tagged *Meeting / call*. Otherwise: To verify. |
+
+**Suggestions in To verify:** Claude (or, without Claude, the names in the file and folder names and in the text) proposes a company and a tag, each with a confidence. What you chose when dropping counts as certain. For a recording, the suggestion is made again once its transcript is ready.
+
+**What changes the state:**
+
+| Action | Result |
+| --- | --- |
+| **✓** / **File the selected as suggested** / **File** | To verify → Filed. A folder is created from the folder it was dropped in. If the company already has the same file, the new copy is removed. |
+| Automatic filing (Settings, administrators) | To verify → Filed automatically, when **both** company and tag reach the chosen confidence. |
+| **Correct company, tag…** / dragging onto a tag or folder | Filed stays Filed, with new values. Moved to another company, it leaves its folder and its link to a round; refused if that company already has the file. |
+| **🗑 Delete** | → In the trash. |
+| **Restore** | In the trash → back as it was. If the same file was filed again meanwhile, the copy in the trash is deleted instead. |
+| 30 days in the trash, **Delete for good**, **Empty the trash** | Gone for good, with its file. |
+
+**A file is never kept twice for the same company** (same content, whatever the name): uploading it again says “already here”.
+
+**Recordings (audio, video):** transcript *waiting → transcribing → done* (or *failed*, with **Try again**). Recordings up to 30 minutes, and every recording made with ● Record, are transcribed by themselves; longer ones with **🎙 Transcribe**. **✨ Summarize** writes the summary and, for a filed recording, the note of the call in Notes (12.7).
+
+### 12.6 Emails
+
+| State | Meaning |
+| --- | --- |
+| **Received** | Stored; being analysed or waiting for its fund. |
+| **Processing** | Claude is reading it. |
+| **Done** | Read: note written, attachments in To verify, suggestions waiting. |
+| **Company not recognised** | Claude could not tell the company: choose it in Inbox and analyse again. Its attachments already wait in To verify. |
+| **Sender not allowed** | Not analysed: the sender is not on the allowed list, or the mail server could not confirm it comes from that address. |
+| **Failed** | Something went wrong (e.g. Claude not configured); **Analyse again** in Inbox. |
+
+**What an analysed email does:** finds the company (or creates a pipeline company), adds to the open deal or creates one at **Sourced** (not for a portfolio company sending a report, unless it is about a new round), writes a note *Email* on the company or deal, puts the attachments in To verify, and makes **suggestions** (12.8) for what it read: round terms, investors, people, dates of meetings, figures. An email received twice is stored once. An email sent without the fund in the address waits for an administrator to choose the fund.
+
+### 12.7 Notes, agenda and news
+
+An entry is in one of three lists, by its kind and date:
+
+| List | What goes there |
+| --- | --- |
+| **Agenda** | Board meetings and general assemblies (any date), and **any entry dated in the future**. Ahead first, then past. |
+| **News** | Entries of kind News. |
+| **Notes** | Everything else: calls, meetings, emails, notes dated today or before. |
+
+So a meeting planned for next week is in the Agenda, and moves to Notes by itself once its day has passed (unless it is a board meeting or general assembly, which stay in the Agenda).
+
+**Effects:** a **general assembly** dated ahead is the company's *Next general assembly* (Governance, key figures) and shows in Home › *Coming up*; the latest one past is the *Last general assembly*. Board meetings and meetings ahead within 30 days also show in Coming up. Entries come from you, from emails (a note *Email*; convocations become dates in the Agenda once their suggestion is accepted), from Claude's web search (news, once accepted) and from the summary of a recording (a note linked to it).
+
+### 12.8 Suggestions from Claude
+
+| State | Meaning |
+| --- | --- |
+| **Pending** | Waiting for a decision, at the bottom of the company or deal page; counted in Home › To do. |
+| **Accepted** | Applied to the data. |
+| **Rejected** | Not applied. |
+
+**Accept** applies it: a company detail is written, a round detail set, an investor added to the round, a person added or updated, a past round added to the funding history, a date added to the Agenda, a news item added, figures added (values already there are kept), a cap table recorded. If it cannot be applied (e.g. a wrong date), it stays pending with the reason. Nothing changes until someone accepts. The same suggestion is not proposed twice while it is pending.
+
+### 12.9 Claude's work in the background
+
+Questions, web searches, emails, cap tables, report drafts, filing suggestions and summaries are **jobs**, done one at a time by the worker: *queued → running → done* or *failed* (with the reason). Questions and other jobs go before filing suggestions, so a large folder never delays a question. A job left *running* for 45 minutes (e.g. the server restarted) is marked failed. Transcriptions are done by a separate service, one recording at a time, and never delay Claude's jobs. What each job cost is in *Costs*.
+
+### 12.10 Home
+
+- **To do** gathers: open tasks (12.3), deals with a next step or deadline within 14 days, runway below 6 months, cap table checks that do not add up, pending suggestions (one line per company or deal), emails to sort out, documents to verify.
+- **Coming up** (next 30 days): agenda dates, planned milestones, round deadlines beyond 14 days, and the date the current reports are due.
+- **Key figures** are computed each time from the investments, valuations and figures of the fund.
+
+### 12.11 Funds and who sees what
+
+Every element belongs to one fund. You see the fund chosen at the top left, and only the funds you were given (administrators see all). A new element takes the fund you are working in, or the fund of its company or deal. Claude's jobs read only the documents of their own fund.
+
+## 13. Common problems
 
 | Problem | What to do |
 | --- | --- |
